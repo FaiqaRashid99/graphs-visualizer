@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Lab Visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f6fb;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e3e8f0;--soft:#f8fafc;
+  --accent:#4f46e5;--accent-soft:#eef2ff;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--pink:#db2777;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.45}
+button,select,input,textarea{font:inherit;color:inherit}
+.wrap{max-width:1420px;margin:0 auto;padding:18px 18px 40px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;margin-bottom:14px}
+.brand h1{font-size:20px;margin:0;letter-spacing:-.01em}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:500;color:#334155;transition:.15s}
+.tab:hover{border-color:#c7d2fe;background:var(--accent-soft)}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tab b{font-weight:700;margin-right:4px}
+.toggle{display:flex;align-items:center;gap:8px;font-size:13px;color:#334155;cursor:pointer;user-select:none;white-space:nowrap}
+.toggle input{width:16px;height:16px;accent-color:var(--accent)}
+.intro{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:16px;display:grid;grid-template-columns:1fr auto;gap:10px 24px;align-items:start}
+.intro h2{margin:0;font-size:18px}
+.intro .obj{margin:4px 0 0;color:#334155}
+.intro .theory{margin:6px 0 0;color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.chip{font-size:12px;border-radius:8px;padding:4px 9px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.chip b{font-family:"JetBrains Mono",monospace;font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px rgba(15,23,42,.03)}
+.card>h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:flex;align-items:center;gap:8px}
+.card>h3 .sp{flex:1}
+.svgbox{position:relative}
+svg#g{width:100%;aspect-ratio:600/400;display:block;background:
+  radial-gradient(circle,#e2e8f0 1px,transparent 1.2px) 0 0/22px 22px,#fbfcfe;border:1px solid var(--line);border-radius:12px;touch-action:none}
+svg#g.editing{cursor:crosshair;outline:2px dashed #f9a8d4;outline-offset:-2px}
+.hint{position:absolute;left:10px;top:8px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);padding:3px 8px;border-radius:6px;pointer-events:none}
+.node{cursor:grab}
+.node circle.body{stroke-width:2.5;transition:fill .2s,stroke .2s}
+.node text.lbl{font:600 15px Inter,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none;fill:#0f172a}
+.node text.badge{font:600 11px "JetBrains Mono",monospace;text-anchor:middle;fill:#475569;pointer-events:none}
+.s-none circle.body{fill:#fff;stroke:#94a3b8}
+.s-queued circle.body{fill:#fef3c7;stroke:#d97706}
+.s-current circle.body{fill:#4f46e5;stroke:#312e81}
+.s-current text.lbl{fill:#fff}
+.s-active circle.body{fill:#fde68a;stroke:#b45309}
+.s-done circle.body{fill:#ccfbf1;stroke:#0f766e}
+.ring-cur{fill:none;stroke:#4f46e5;stroke-width:3}
+.ring-ptr{fill:none;stroke:#f59e0b;stroke-width:2.5;stroke-dasharray:4 3}
+.ring-sel{fill:none;stroke:#ec4899;stroke-width:3}
+.edge{fill:none;stroke-linecap:round;transition:stroke .2s,stroke-width .2s}
+.e-normal{stroke:#cbd5e1;stroke-width:2.6}
+.e-pending{stroke:#e2e8f0;stroke-width:2;stroke-dasharray:6 6}
+.e-active{stroke:#6366f1;stroke-width:4.5}
+.e-tree{stroke:#0d9488;stroke-width:3.6}
+.e-cycle{stroke:#dc2626;stroke-width:4.6}
+.e-path{stroke:#db2777;stroke-width:5}
+.wlbl rect{fill:#fff;stroke:#fecaca}
+.wlbl text{font:600 12px "JetBrains Mono",monospace;fill:#dc2626;text-anchor:middle;dominant-baseline:central}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:#475569}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:50%;border:2px solid;display:inline-block}
+.legend i.ln{width:20px;height:0;border-radius:0;border-width:2px 0 0}
+.player{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 11px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;transition:.12s}
+.btn:hover{border-color:#c7d2fe;background:var(--accent-soft)}
+.btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.pri:hover{background:#4338ca}
+.btn.on{background:#fdf2f8;border-color:#f9a8d4;color:#9d174d}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.sm{padding:4px 9px;font-size:13px}
+.player input[type=range]{flex:1;min-width:120px;accent-color:var(--accent)}
+.stepno{font:600 12px "JetBrains Mono",monospace;color:var(--muted);min-width:78px;text-align:right}
+select{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:#fff}
+.msg{margin-top:12px;background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:8px;padding:10px 12px;font-size:14px;min-height:44px}
+.opts{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.opts label{display:flex;align-items:center;gap:7px;font-size:13px;color:#334155}
+.opts input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+.code{font:12.5px/1.6 "JetBrains Mono",monospace;background:#fbfcfe;border:1px solid var(--line);border-radius:10px;max-height:430px;overflow:auto;padding:6px 0}
+.cl{display:flex;white-space:pre;padding:0 10px 0 0;border-left:3px solid transparent}
+.cl .no{width:34px;text-align:right;padding-right:12px;color:#cbd5e1;flex:none;user-select:none}
+.cl.hot{background:#fef9c3;border-left-color:#eab308}
+.cl.hot .no{color:#a16207}
+.cl .cm{color:#94a3b8}
+.cl .kw{color:#7c3aed}
+.cl .ty{color:#0369a1}
+.cl .st{color:#b45309}
+.cl .nu{color:#0f766e}
+.console{font:13px/1.55 "JetBrains Mono",monospace;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 12px;min-height:84px;max-height:420px;overflow:auto;white-space:pre;margin:0}
+.console .cur{display:inline-block;width:7px;height:14px;background:#94a3b8;vertical-align:-2px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.dslabel{font-size:12px;color:var(--muted);margin:2px 0 6px}
+.dsrow{margin-bottom:12px}
+table.mtx{border-collapse:separate;border-spacing:3px;font-family:"JetBrains Mono",monospace}
+table.mtx th{font-size:12px;color:var(--muted);font-weight:600;width:34px;height:26px}
+table.mtx td{width:36px;height:34px;text-align:center;border-radius:7px;background:var(--soft);border:1px solid var(--line);cursor:pointer;font-weight:600;color:#94a3b8;transition:.15s}
+table.mtx td.one{background:#e0e7ff;border-color:#a5b4fc;color:#3730a3}
+table.mtx td.diag{cursor:not-allowed;background:#f1f5f9}
+table.mtx td:hover:not(.diag){outline:2px solid #f9a8d4}
+table.mtx td.hl{background:#fde68a;border-color:#f59e0b;color:#78350f;transform:scale(1.08)}
+table.mtx tr.rowhl th{color:var(--accent)}
+table.mtx tr.rowhl td{box-shadow:inset 0 -3px 0 #a5b4fc}
+.pill{display:inline-block;font:600 12px "JetBrains Mono",monospace;background:var(--accent-soft);color:#3730a3;border-radius:7px;padding:3px 8px}
+.lrow{display:flex;align-items:center;gap:6px;margin:5px 0;flex-wrap:wrap}
+.lhead{font:600 13px "JetBrains Mono",monospace;width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#fff;border:2px solid #94a3b8}
+.arrow{color:#94a3b8}
+.lchip{font:600 12.5px "JetBrains Mono",monospace;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;border-radius:7px;padding:4px 8px}
+.lchip.new{background:#fde68a;border-color:#f59e0b;color:#78350f}
+.lchip .w{color:#dc2626}
+.empty{color:#94a3b8;font-size:12.5px;font-style:italic}
+.queue{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:38px}
+.qbox{font:600 14px "JetBrains Mono",monospace;min-width:36px;height:36px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:#fef3c7;border:2px solid #f59e0b;color:#78350f;padding:0 6px}
+.qtag{font-size:11.5px;color:var(--muted)}
+.stackv{display:flex;flex-direction:column;gap:5px;max-width:260px}
+.sbox{font:600 13px "JetBrains Mono",monospace;padding:7px 10px;border-radius:9px;background:#fef3c7;border:2px solid #f59e0b;color:#78350f}
+.sbox.top{background:#4f46e5;border-color:#312e81;color:#fff}
+table.tbl{border-collapse:collapse;font-size:13px;width:100%}
+table.tbl th,table.tbl td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:center}
+table.tbl th{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600;background:var(--soft)}
+table.tbl td{font-family:"JetBrains Mono",monospace}
+table.tbl tr.cur td{background:#eef2ff}
+table.tbl tr.ptr td{background:#fffbeb}
+table.tbl.h th:first-child,table.tbl.h td:first-child{text-align:left}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:4px}
+.state{font:600 11.5px "JetBrains Mono",monospace;border-radius:6px;padding:2px 7px}
+.st0{background:#f1f5f9;color:#475569}.st1{background:#fde68a;color:#78350f}.st2{background:#ccfbf1;color:#115e59}
+.yes{color:#15803d;font-weight:700}.no{color:#b91c1c;font-weight:700}
+.editor .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.editor input[type=number]{width:62px;border:1px solid var(--line);border-radius:8px;padding:5px 7px}
+.editor textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8px;padding:8px;font:12.5px "JetBrains Mono",monospace;resize:vertical}
+.editor small{color:var(--muted)}
+.note{font-size:12.5px;margin-top:6px;min-height:18px}
+.note.err{color:#b91c1c}.note.ok{color:#15803d}
+details.viva{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;background:var(--soft)}
+details.viva summary{cursor:pointer;font-weight:600;list-style:none}
+details.viva summary::before{content:"Q";display:inline-flex;width:20px;height:20px;border-radius:6px;background:var(--accent);color:#fff;font-size:11px;align-items:center;justify-content:center;margin-right:8px}
+details.viva[open] summary{margin-bottom:6px}
+details.viva p{margin:0;color:#334155}
+.help h4{margin:12px 0 6px;font-size:13.5px}
+.help h4:first-child{margin-top:0}
+.help .tag{font-size:11px;font-weight:600;color:#7c3aed;background:#f5f3ff;border-radius:6px;padding:2px 7px;margin-right:6px}
+.help .out{font:13px "JetBrains Mono",monospace;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;white-space:pre-wrap}
+.help .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.hidden-note{color:var(--muted);font-size:13px}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.kbd{font:11px "JetBrains Mono",monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#fff}
+.grid.top{align-items:stretch}
+.codecard{display:flex;flex-direction:column;flex:1}
+.codewrap{position:relative;flex:1;min-height:200px}
+.codewrap .code{position:absolute;inset:0;max-height:none}
+#optsCard{padding:10px 16px}
+@media (max-width:980px){.codewrap{flex:none;height:440px}}
+.layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+.codecol{position:sticky;top:10px;height:calc(100vh - 20px);min-height:420px}
+.codecol .codecard{height:100%;display:flex;flex-direction:column}
+.vis{margin-top:10px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(250px,1fr);gap:12px;align-items:start}
+svg#g{max-height:56vh}
+.hint{font-size:11px;padding:2px 6px}
+.dsbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;max-height:min(56vh,440px);overflow:auto;background:#fff}
+.dsbox table.mtx td{width:32px;height:30px}
+.dsbox table.mtx th{width:24px}
+.intro{padding:10px 16px;margin-bottom:12px}
+.intro h2{font-size:16px}
+.intro .obj{font-size:13px;margin-top:2px}
+.intro .theory{font-size:12.5px;margin-top:2px}
+header{margin-bottom:10px}
+.bottom{align-items:start}
+@media (max-width:1180px){.vis{grid-template-columns:1fr}.dsbox{max-height:none}}
+@media (max-width:980px){.layout{grid-template-columns:1fr}.codecol{position:static;height:auto;min-height:0}.codewrap{flex:none;height:440px}}
+.console.mini{min-height:60px;max-height:140px;font-size:12px;padding:8px 10px}
+footer{margin-top:18px;color:var(--muted);font-size:12px;text-align:center}
+@media (max-width:980px){.grid,.bottom{grid-template-columns:1fr}.intro{grid-template-columns:1fr}.chips{justify-content:flex-start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>Graph Lab Visualizer</h1>
+      <p>Data Structures &amp; Algorithms (C++) · Labs 1 to 5</p>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+    <label class="toggle" title="Hide this while students attempt the lab tasks"><input type="checkbox" id="helpersToggle" checked> Show task helpers</label>
+  </header>
+
+  <section class="intro" id="intro"></section>
+
+  <div class="layout">
+    <div class="col">
+      <div class="card">
+        <h3>Graph and data structures <span class="sp"></span>
+          <button class="btn sm" id="editBtn" title="Click empty space to add a vertex, click two vertices to add or remove an edge">✎ Edit by clicking</button>
+          <button class="btn sm" id="layoutBtn" title="Arrange vertices in a circle">◯ Circle</button>
+          <button class="btn sm" id="resetBtn" title="Load the graph used in the manual">↺ Manual example</button>
+        </h3>
+        <div class="opts" id="opts"><span></span></div>
+        <div class="vis">
+          <div>
+            <div class="svgbox">
+              <svg id="g" viewBox="0 0 600 400" aria-label="Graph"></svg>
+              <div class="hint" id="hint">Drag vertices to move them</div>
+            </div>
+            <div class="dslabel" style="margin-top:8px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:11.5px">Output so far</div>
+            <pre class="console mini" id="miniOut"></pre>
+          </div>
+          <div class="dsbox" id="ds"></div>
+        </div>
+        <div class="legend" id="legend"></div>
+        <div class="player">
+          <button class="btn" id="bFirst" title="First step">⏮</button>
+          <button class="btn" id="bPrev" title="Previous step (←)">◀</button>
+          <button class="btn pri" id="bPlay" title="Play or pause (space)">▶ Play</button>
+          <button class="btn" id="bNext" title="Next step (→)">▶|</button>
+          <button class="btn" id="bLast" title="Last step">⏭</button>
+          <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Step">
+          <span class="stepno" id="stepno">0 / 0</span>
+          <select id="speed" title="Speed">
+            <option value="1300">Slow</option>
+            <option value="750" selected>Normal</option>
+            <option value="380">Fast</option>
+            <option value="140">Very fast</option>
+          </select>
+        </div>
+        <div class="msg" id="msg"></div>
+      </div>
+      <div class="card">
+        <h3>Program output</h3>
+        <pre class="console" id="out"></pre>
+      </div>
+    </div>
+    <div class="codecol">
+      <div class="card codecard">
+        <h3>Code <span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-size:12px">highlighted line = current step</span></h3>
+        <div class="codewrap"><div class="code" id="code"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="col">
+      <div class="card editor">
+        <h3>Edit graph</h3>
+        <div class="row">
+          <span>Edge</span>
+          <label>u <input type="number" id="eu" min="0" value="0"></label>
+          <label>v <input type="number" id="ev" min="0" value="1"></label>
+          <label id="ewWrap">weight <input type="number" id="ew" value="1"></label>
+          <button class="btn sm" id="addE">＋ Add edge</button>
+          <button class="btn sm" id="remE">− Remove edge</button>
+        </div>
+        <div class="row">
+          <span>Vertex</span>
+          <button class="btn sm" id="addV">＋ Add vertex</button>
+          <label>remove <input type="number" id="rv" min="0" value="0"></label>
+          <button class="btn sm" id="remV">− Remove vertex</button>
+        </div>
+        <details>
+          <summary style="cursor:pointer;font-weight:600;font-size:13px">Build from input (Lab 1, Task 1)</summary>
+          <p style="margin:6px 0"><small>First line: V E. Then one edge per line: <code>u v</code><span id="wfmt"></span>. Vertices are numbered 0 to V-1</small></p>
+          <textarea id="txt" spellcheck="false"></textarea>
+          <div class="row" style="margin-top:8px"><button class="btn sm pri" id="loadTxt">Build graph</button><button class="btn sm" id="fillTxt">Copy current graph here</button></div>
+        </details>
+        <div class="note" id="note"></div>
+      </div>
+      <div class="card">
+        <h3>Viva questions</h3>
+        <div id="viva"></div>
+      </div>
+    </div>
+    <div class="card help">
+      <h3>Lab task helpers</h3>
+      <div id="helpers"></div>
+    </div>
+  </div>
+  <footer>Keys: <span class="kbd">←</span> <span class="kbd">→</span> step · <span class="kbd">Space</span> play or pause · Use the tabs to switch labs</footer>
+</div>
+
+<script>
+/* ---------------- basics ---------------- */
+const $ = s => document.querySelector(s);
+const R = 21, MAXN = 12;
+const COMP = ['#a5b4fc','#5eead4','#fcd34d','#f9a8d4','#93c5fd','#bef264','#d8b4fe','#fca5a5','#67e8f9','#fdba74','#6ee7b7','#c4b5fd'];
+const LEVEL = ['#c7d2fe','#99f6e4','#fde68a','#fbcfe8','#bfdbfe','#d9f99d','#e9d5ff','#fecaca','#a5f3fc','#fed7aa','#bbf7d0','#ddd6fe'];
+const SIDE = ['#93c5fd','#f9a8d4'];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function mkGraph(n, edges, pos, opt = {}) {
+  return { n, directed: !!opt.directed, weighted: !!opt.weighted,
+    edges: edges.map(e => ({ u: e[0], v: e[1], w: e[2] ?? 1 })),
+    pos: pos.map(p => ({ x: p[0], y: p[1] })) };
+}
+const EX = {
+  four: (w) => mkGraph(4, [[0,1,5],[0,2,3],[1,3,2],[2,3,7]], [[170,100],[430,100],[170,300],[430,300]], { weighted: w }),
+  six: () => mkGraph(6, [[0,1],[0,2],[1,3],[2,4],[3,5],[4,5]], [[80,200],[220,95],[220,305],[380,95],[380,305],[520,200]]),
+  seven: () => mkGraph(7, [[0,1],[1,2],[3,4],[5,6]], [[95,95],[200,215],[95,320],[320,105],[320,295],[485,105],[505,295]]),
+  dir: () => mkGraph(3, [[0,1],[1,2],[2,0]], [[300,80],[460,310],[140,310]], { directed: true }),
+};
+const ekey = (g, u, v) => g.directed ? u + '>' + v : (u < v ? u + '-' + v : v + '-' + u);
+function adjList(g) {
+  const a = Array.from({ length: g.n }, () => []);
+  for (const e of g.edges) { a[e.u].push(e.v); if (!g.directed) a[e.v].push(e.u); }
+  return a;
+}
+const findEdge = (g, u, v) => g.edges.findIndex(e => (e.u === u && e.v === v) || (!g.directed && e.u === v && e.v === u));
+
+function recorder(g) {
+  const F = [];
+  const st = { out: '', nstate: Array(g.n).fill('none'), ncolor: Array(g.n).fill(null), badge: Array(g.n).fill(''), estate: {}, cur: -1, ptr: -1 };
+  g.edges.forEach(e => st.estate[ekey(g, e.u, e.v)] = 'normal');
+  const snap = (lines, msg, extra = {}) => F.push(Object.assign(structuredClone(st), { lines: [].concat(lines), msg }, structuredClone(extra)));
+  return { F, st, snap };
+}
+function parseCode(src) {
+  return src.replace(/^\n/, '').replace(/\s+$/, '').split('\n').map(l => {
+    const m = l.match(/\s+@(\w+)\s*$/);
+    return m ? { t: l.slice(0, m.index), k: m[1] } : { t: l, k: null };
+  });
+}
+function pathTo(parent, s, t) { const p = []; for (let x = t; x !== -1; x = parent[x]) p.unshift(x); return p[0] === s ? p : null; }
+function reach(g, s) { const a = adjList(g), seen = Array(g.n).fill(false), q = [s]; seen[s] = true; while (q.length) { const u = q.shift(); for (const v of a[u]) if (!seen[v]) { seen[v] = true; q.push(v); } } return seen; }
+
+/* ---------------- Lab 1 ---------------- */
+const lab1 = {
+  num: 1, title: 'Graph Representation: Adjacency Matrix',
+  objective: 'Implement a graph using a 2D matrix and perform basic operations',
+  theory: 'matrix[u][v] is 1 if there is an edge from u to v and 0 if not. Best for dense graphs',
+  chips: [['Space', 'O(V²)'], ['Edge lookup', 'O(1)'], ['Neighbors of u', 'O(V)']],
+  graphs: { main: EX.four(false) }, example: { main: () => EX.four(false) },
+  opts: { degU: 0, hasA: 1, hasB: 2 }, jumpEnd: true,
+  spec: [
+    { k: 'directed', type: 'check', graph: true, label: 'Directed graph (Task 2)' },
+    { k: 'degU', type: 'vertex', label: 'degree(u) with u =' },
+    { k: 'hasA', type: 'vertex', label: 'hasEdge(a, b) with a =' },
+    { k: 'hasB', type: 'vertex', label: 'b =' },
+  ],
+  legend: [['n', '#fff', '#94a3b8', 'Vertex'], ['n', '#4f46e5', '#312e81', 'Being used'], ['l', '#6366f1', 'Edge being added or checked'], ['l', '#0d9488', 'Edge counted in degree'], ['d', '#e2e8f0', 'Not added yet']],
+  gen(g, o) {
+    const { F, st, snap } = recorder(g), n = g.n;
+    const M = Array.from({ length: n }, () => Array(n).fill(0));
+    const ds = (x = {}) => Object.assign({ M: M.map(r => r.slice()) }, x);
+    g.edges.forEach(e => st.estate[ekey(g, e.u, e.v)] = 'pending');
+    snap(['mctor'], `main() starts: GraphMatrix g(${n}) calls the constructor`, ds());
+    snap(['mctor', 'ctor'], `Constructor: create a ${n} x ${n} matrix filled with 0. No edges yet`, ds());
+    g.edges.forEach((e, i) => {
+      const k = ekey(g, e.u, e.v);
+      st.estate[k] = 'active'; st.nstate[e.u] = st.nstate[e.v] = 'current';
+      snap(['me' + i], `Back in main(): call g.addEdge(${e.u}, ${e.v})`, ds());
+      M[e.u][e.v] = 1;
+      snap(['me' + i, 'add1'], `Inside addEdge(${e.u}, ${e.v}): set matrix[${e.u}][${e.v}] = 1`, ds({ hl: [e.u, e.v] }));
+      if (!g.directed) { M[e.v][e.u] = 1; snap(['me' + i, 'add2'], `The graph is undirected, so also set matrix[${e.v}][${e.u}] = 1. The matrix stays symmetric`, ds({ hl: [e.v, e.u] })); }
+      st.estate[k] = 'normal'; st.nstate[e.u] = st.nstate[e.v] = 'none';
+    });
+    snap(['mdisp'], 'Back in main(): call g.display()', ds());
+    st.out += ' '; for (let j = 0; j < n; j++) st.out += j + ' '; st.out += '\n';
+    snap(['mdisp', 'dhead'], 'display(): print a space, then the column numbers 0 to ' + (n - 1) + ', then a new line', ds({ cols: true }));
+    for (let i = 0; i < n; i++) {
+      st.nstate[i] = 'current'; st.out += i + ' |';
+      snap(['mdisp', 'drow'], `Row ${i}: print the row number "${i} |"`, ds({ row: i }));
+      for (let j = 0; j < n; j++) {
+        st.out += ' ' + M[i][j]; st.ptr = j;
+        const k = M[i][j] ? ekey(g, i, j) : null; if (k) st.estate[k] = 'active';
+        snap(['mdisp', 'dcell'], `Print matrix[${i}][${j}] = ${M[i][j]}${M[i][j] ? `  (edge ${i}${g.directed ? ' → ' : '-'}${j} exists)` : ''}`, ds({ row: i, hl: [i, j] }));
+        if (k) st.estate[k] = 'normal';
+      }
+      st.ptr = -1; st.out += '\n'; st.nstate[i] = 'none';
+    }
+    snap(['mdisp', 'dend'], 'Every row is printed. display() returns to main()', ds());
+    const u = o.degU; let c = 0;
+    snap(['mdeg'], `Back in main(): call g.degree(${u})`, ds());
+    st.nstate[u] = 'current';
+    snap(['mdeg', 'degc'], `Inside degree(${u}): start with count = 0 and scan row ${u}`, ds({ row: u, count: 0 }));
+    for (let v = 0; v < n; v++) {
+      st.ptr = v;
+      if (M[u][v]) { c++; st.estate[ekey(g, u, v)] = 'active'; }
+      snap(['mdeg', 'deg'], M[u][v] ? `matrix[${u}][${v}] is 1, so count = ${c}` : `matrix[${u}][${v}] is 0, nothing to count`, ds({ row: u, hl: [u, v], count: c }));
+      if (M[u][v]) st.estate[ekey(g, u, v)] = 'tree';
+    }
+    st.ptr = -1;
+    snap(['mdeg', 'degr'], `Row ${u} is done. degree(${u}) returns ${c}${g.directed ? ' (this is the out-degree for a directed graph)' : ''}`, ds({ row: u, count: c }));
+    st.out += `Degree of vertex ${u}: ${c}\n`;
+    snap(['mdeg'], `Back in main(): print "Degree of vertex ${u}: ${c}"`, ds({ row: u, count: c }));
+    Object.keys(st.estate).forEach(k => st.estate[k] = 'normal'); st.nstate.fill('none');
+    const a = o.hasA, b = o.hasB, ex = M[a][b] === 1;
+    snap(['mhas'], `main() calls g.hasEdge(${a}, ${b})`, ds());
+    st.nstate[a] = st.nstate[b] = 'current'; if (ex) st.estate[ekey(g, a, b)] = 'active';
+    snap(['mhas', 'has'], `Inside hasEdge(${a}, ${b}): read matrix[${a}][${b}], which is ${M[a][b]}. One lookup, O(1). Return ${ex}`, ds({ hl: [a, b] }));
+    st.out += ex ? `Edge ${a}-${b} exists\n` : `Edge ${a}-${b} does not exist\n`;
+    snap([ex ? 'mhas' : 'mhas2'], `Back in main(): hasEdge returned ${ex}, so print "Edge ${a}-${b} ${ex ? 'exists' : 'does not exist'}"`, ds({ hl: [a, b] }));
+    Object.keys(st.estate).forEach(k => st.estate[k] = 'normal'); st.nstate.fill('none');
+    snap(['mret'], 'Program finished. Compare the output with the Expected Output in the manual', ds());
+    return F;
+  },
+  code(g, o) {
+    const a = o.hasA, b = o.hasB, u = o.degU;
+    return parseCode(`
+class GraphMatrix {
+  int V;                        // number of vertices
+  vector<vector<int>> matrix;   // matrix[i][j] = 1 if edge i-j exists
+public:
+  GraphMatrix(int vertices) {
+    V = vertices;
+    matrix.assign(V, vector<int>(V, 0));   // V x V, all 0   @ctor
+  }
+  void addEdge(int u, int v) {
+    matrix[u][v] = 1;   @add1
+    ${g.directed ? '// matrix[v][u] = 1;   (deleted: directed graph)' : 'matrix[v][u] = 1;   // undirected: store both ways'}   @add2
+  }
+  void removeEdge(int u, int v) {
+    matrix[u][v] = 0;
+    matrix[v][u] = 0;
+  }
+  bool hasEdge(int u, int v) {
+    return matrix[u][v] == 1;   @has
+  }
+  int degree(int u) {
+    int count = 0;   @degc
+    for (int v = 0; v < V; v++) {   @deg
+      if (matrix[u][v] == 1) count++;   @deg
+    }
+    return count;   @degr
+  }
+  void display() {
+    cout << " ";                                    // header   @dhead
+    for (int j = 0; j < V; j++) cout << j << " ";   // column numbers   @dhead
+    cout << endl;   @dhead
+    for (int i = 0; i < V; i++) {   @drow
+      cout << i << " |";                            // row number   @drow
+      for (int j = 0; j < V; j++) cout << " " << matrix[i][j];   @dcell
+      cout << endl;
+    }
+  }   @dend
+};
+
+int main() {
+  GraphMatrix g(${g.n});   @mctor
+${g.edges.map((e, i) => `  g.addEdge(${e.u}, ${e.v});   @me${i}`).join('\n')}
+  g.display();   @mdisp
+  cout << "Degree of vertex ${u}: " << g.degree(${u}) << endl;   @mdeg
+  if (g.hasEdge(${a}, ${b})) cout << "Edge ${a}-${b} exists" << endl;   @mhas
+  else cout << "Edge ${a}-${b} does not exist" << endl;   @mhas2
+  return 0;   @mret
+}`);
+  },
+  ds(f, g) {
+    const n = g.n, M = f.M;
+    let h = `<div class="dsrow"><div class="dslabel">matrix ${g.directed ? '(row = from, column = to)' : '(symmetric because the graph is undirected)'} · click a cell to add or remove that edge</div><table class="mtx"><tr><th></th>`;
+    for (let j = 0; j < n; j++) h += `<th style="${f.cols ? 'color:#4f46e5;background:#eef2ff;border-radius:6px' : ''}">${j}</th>`;
+    h += '</tr>';
+    for (let i = 0; i < n; i++) {
+      h += `<tr class="${f.row === i ? 'rowhl' : ''}"><th>${i}</th>`;
+      for (let j = 0; j < n; j++) {
+        const hl = f.hl && f.hl[0] === i && f.hl[1] === j;
+        h += `<td data-i="${i}" data-j="${j}" class="${M[i][j] ? 'one' : ''} ${hl ? 'hl' : ''} ${i === j ? 'diag' : ''}">${M[i][j]}</td>`;
+      }
+      h += '</tr>';
+    }
+    h += '</table></div>';
+    const ones = M.flat().filter(x => x).length;
+    h += `<div class="dsrow">${f.count != null ? `<span class="pill">count = ${f.count}</span> ` : ''}<span class="pill" style="background:#f1f5f9;color:#334155">cells used: V² = ${n * n}</span> <span class="pill" style="background:#f1f5f9;color:#334155">cells holding 1: ${ones}</span></div>`;
+    return h;
+  },
+  helpers(g) {
+    const n = g.n, a = adjList(g), M = Array.from({ length: n }, () => Array(n).fill(0));
+    g.edges.forEach(e => { M[e.u][e.v] = 1; if (!g.directed) M[e.v][e.u] = 1; });
+    let sym = true; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (M[i][j] !== M[j][i]) sym = false;
+    let h = `<h4><span class="tag">Task 2</span>Degree of every vertex</h4><table class="tbl"><tr><th>Vertex</th>${g.directed ? '<th>outDegree</th><th>inDegree</th>' : '<th>degree</th>'}</tr>`;
+    for (let i = 0; i < n; i++) {
+      const out = M[i].reduce((s, x) => s + x, 0), inn = M.reduce((s, r) => s + r[i], 0);
+      h += `<tr><td>${i}</td>${g.directed ? `<td>${out}</td><td>${inn}</td>` : `<td>${out}</td>`}</tr>`;
+    }
+    h += '</table>';
+    if (!g.directed) h += `<p class="hidden-note">Tick "Directed graph" in Run settings to see in-degree and out-degree</p>`;
+    h += `<h4><span class="tag">Task 3</span>Is the matrix symmetric?</h4><div class="out">${sym ? '<span class="yes">Yes</span>: matrix[i][j] == matrix[j][i] for every i, j' : '<span class="no">No</span>: some matrix[i][j] != matrix[j][i]'}</div>`;
+    h += `<h4><span class="tag">Task 1</span>Read V, E and the edges</h4><p class="hidden-note" style="margin:0">Use "Build from input" in the Edit graph card to type a test case and see the matrix it produces</p>`;
+    return h;
+  },
+  viva: [
+    ['What is the space complexity of an adjacency matrix and why is it wasteful for sparse graphs?', 'It is O(V²) because there is one cell for every pair of vertices. A sparse graph has few edges, so almost every cell stores 0 and the memory holds nothing useful. For V = 10,000 that is 100 million cells even if there are only 20,000 edges'],
+    ['How can you represent “no edge” in a weighted graph where 0 is a valid weight?', 'Use a value that can never be a real weight, such as INT_MAX (infinity) or -1 when weights are never negative. Another option is a second bool matrix that only says whether the edge exists'],
+  ],
+};
+
+/* ---------------- Lab 2 ---------------- */
+const lab2 = {
+  num: 2, title: 'Graph Representation: Adjacency List',
+  objective: 'Implement a graph using adjacency lists and compare it with the matrix',
+  theory: 'Each vertex stores a list of (neighbor, weight) pairs. Best for sparse graphs and the default for most algorithms',
+  chips: [['Space', 'O(V + E)'], ['Edge lookup', 'O(deg(u))'], ['Neighbors of u', 'O(deg(u))']],
+  graphs: { main: EX.four(true) }, example: { main: () => EX.four(true) },
+  opts: {}, jumpEnd: true, spec: [],
+  legend: [['n', '#4f46e5', '#312e81', 'Endpoint of the edge being added'], ['l', '#6366f1', 'Edge being added'], ['d', '#e2e8f0', 'Not added yet'], ['w', '', '', 'Red number = weight']],
+  gen(g) {
+    const { F, st, snap } = recorder(g), n = g.n;
+    const adj = Array.from({ length: n }, () => []);
+    g.edges.forEach(e => st.estate[ekey(g, e.u, e.v)] = 'pending');
+    snap(['mctor'], `main() starts: Graph g(${n}) calls the constructor`, { adj });
+    snap(['mctor', 'ctor'], `Constructor: adj.resize(${n}) gives every vertex its own empty list`, { adj });
+    g.edges.forEach((e, i) => {
+      const k = ekey(g, e.u, e.v); st.estate[k] = 'active'; st.nstate[e.u] = st.nstate[e.v] = 'current';
+      snap(['me' + i], `Back in main(): call g.addEdge(${e.u}, ${e.v}, ${e.w})`, { adj });
+      adj[e.u].push([e.v, e.w]);
+      snap(['me' + i, 'p1'], `Inside addEdge(${e.u}, ${e.v}, ${e.w}): add (${e.v}, ${e.w}) to the end of adj[${e.u}]`, { adj, nw: [e.u, adj[e.u].length - 1] });
+      adj[e.v].push([e.u, e.w]);
+      snap(['me' + i, 'p2'], `The edge is undirected, so also add (${e.u}, ${e.w}) to adj[${e.v}]. Every edge is stored twice`, { adj, nw: [e.v, adj[e.v].length - 1] });
+      st.estate[k] = 'normal'; st.nstate[e.u] = st.nstate[e.v] = 'none';
+    });
+    snap(['mdisp'], 'Back in main(): call g.display()', { adj });
+    for (let u = 0; u < n; u++) {
+      st.out += u + ' ->'; st.nstate[u] = 'current';
+      snap(['mdisp', 'drow'], `Vertex ${u}: print "${u} ->"`, { adj, row: u });
+      adj[u].forEach((p, i) => {
+        const k = ekey(g, u, p[0]); st.out += ` ${p[0]}(${p[1]})`; st.ptr = p[0]; st.estate[k] = 'active';
+        snap(['mdisp', 'dnb'], `Print neighbour ${p[0]} with weight ${p[1]}: "${p[0]}(${p[1]})"`, { adj, row: u, nw: [u, i] });
+        st.estate[k] = 'normal';
+      });
+      if (!adj[u].length) snap(['mdisp', 'dnb'], `adj[${u}] is empty, nothing to print`, { adj, row: u });
+      st.ptr = -1; st.out += '\n'; st.nstate[u] = 'none';
+    }
+    snap(['mdisp', 'dend'], 'Every list is printed. display() returns to main()', { adj });
+    snap(['mret'], 'Program finished. Compare the output with the Expected Output in the manual', { adj });
+    return F;
+  },
+  code(g) {
+    return parseCode(`
+class Graph {
+  int V;                                 // number of vertices
+  vector<vector<pair<int, int>>> adj;    // adj[u] = list of (neighbour, weight)
+public:
+  Graph(int vertices) {
+    V = vertices;
+    adj.resize(V);            // one empty list for every vertex   @ctor
+  }
+  void addEdge(int u, int v, int weight) {
+    adj[u].push_back(make_pair(v, weight));   // v is a neighbor of u   @p1
+    adj[v].push_back(make_pair(u, weight));   // u is a neighbor of v   @p2
+  }
+  void display() {
+    for (int u = 0; u < V; u++) {   @drow
+      cout << u << " ->";   @drow
+      for (int i = 0; i < adj[u].size(); i++) {   @dnb
+        int neighbour = adj[u][i].first;   @dnb
+        int weight = adj[u][i].second;   @dnb
+        cout << " " << neighbour << "(" << weight << ")";   @dnb
+      }
+      cout << endl;
+    }
+  }   @dend
+};
+
+int main() {
+  Graph g(${g.n});   @mctor
+${g.edges.map((e, i) => `  g.addEdge(${e.u}, ${e.v}, ${e.w});   @me${i}`).join('\n')}
+  g.display();   @mdisp
+  return 0;   @mret
+}`);
+  },
+  ds(f, g) {
+    let h = '<div class="dsrow"><div class="dslabel">adj[u] = list of neighbor(weight)</div>';
+    f.adj.forEach((list, u) => {
+      h += `<div class="lrow"><span class="lhead" style="${f.row === u ? 'background:#4f46e5;color:#fff;border-color:#312e81' : ''}">${u}</span><span class="arrow">→</span>`;
+      h += list.length ? list.map((p, i) => `<span class="lchip ${f.nw && f.nw[0] === u && f.nw[1] === i ? 'new' : ''}">${p[0]}<span class="w">(${p[1]})</span></span>`).join('') : '<span class="empty">empty</span>';
+      h += '</div>';
+    });
+    const entries = f.adj.reduce((s, l) => s + l.length, 0);
+    h += `</div><div class="dsrow"><span class="pill">list entries: ${entries} (2E)</span> <span class="pill" style="background:#f1f5f9;color:#334155">a matrix would need V² = ${g.n * g.n} cells</span></div>`;
+    return h;
+  },
+  helpers(g) {
+    const n = g.n, a = adjList(g);
+    let best = 0; for (let i = 1; i < n; i++) if (a[i].length > a[best].length) best = i;
+    const ties = a.map((l, i) => [i, l.length]).filter(x => x[1] === a[best].length).map(x => x[0]);
+    let h = `<h4><span class="tag">Task 3</span>Vertex with the highest degree</h4><div class="out">${n ? `Vertex ${best} with degree ${a[best].length}${ties.length > 1 ? `  (tied: ${ties.join(', ')})` : ''}` : 'No vertices'}</div>`;
+    h += `<h4><span class="tag">Task 2</span>Same graph as an adjacency matrix (weights stored)</h4>`;
+    const M = Array.from({ length: n }, () => Array(n).fill(0));
+    g.edges.forEach(e => { M[e.u][e.v] = e.w; M[e.v][e.u] = e.w; });
+    h += `<table class="tbl"><tr><th></th>${M.map((_, j) => `<th>${j}</th>`).join('')}</tr>${M.map((r, i) => `<tr><th>${i}</th>${r.map(x => `<td style="${x ? 'color:#dc2626;font-weight:600' : 'color:#cbd5e1'}">${x}</td>`).join('')}</tr>`).join('')}</table>`;
+    h += `<h4><span class="tag">Task 1</span>removeEdge(u, v)</h4><p class="hidden-note" style="margin:0">Use "Remove edge" in the Edit graph card and watch both entries leave the lists</p>`;
+    return h;
+  },
+  viva: [
+    ['When would you prefer a matrix over a list?', 'When the graph is dense (E close to V²), when you need many fast “is there an edge u-v?” checks in O(1), or when the algorithm itself works on a matrix, such as Floyd-Warshall'],
+    ['Why does an undirected edge appear twice in the list representation?', 'The edge can be walked in both directions. v is a neighbor of u and u is a neighbor of v, so each endpoint keeps its own copy in its own list'],
+  ],
+};
+
+/* ---------------- Lab 3 ---------------- */
+const lab3 = {
+  num: 3, title: 'Breadth-First Search (BFS)',
+  objective: 'Traverse a graph level by level and compute shortest paths in unweighted graphs',
+  theory: 'BFS explores every vertex at distance k before distance k + 1, using a queue',
+  chips: [['Time', 'O(V + E)'], ['Space', 'O(V)'], ['Drives it', 'queue (FIFO)']],
+  graphs: { main: EX.six() }, example: { main: () => EX.six() },
+  opts: { mode: 'bfs', start: 0, target: -1 }, jumpEnd: false,
+  spec: [
+    { k: 'mode', type: 'select', label: 'Mode', choices: [['bfs', 'BFS traversal'], ['bip', 'Bipartite check (Task 3)']] },
+    { k: 'start', type: 'vertex', label: 'Start vertex', show: o => o.mode === 'bfs' },
+    { k: 'target', type: 'vertex', none: true, label: 'Shortest path to (Task 1)', show: o => o.mode === 'bfs' },
+  ],
+  legendFor(o) {
+    return o.mode === 'bip'
+      ? [['n', '#4f46e5', '#312e81', 'Current'], ['n', SIDE[0], '#0f766e', 'Color A'], ['n', SIDE[1], '#0f766e', 'Color B'], ['l', '#6366f1', 'Checking'], ['l', '#dc2626', 'Same colors: conflict']]
+      : [['n', '#fff', '#94a3b8', 'Not visited'], ['n', '#fef3c7', '#d97706', 'In queue'], ['n', '#4f46e5', '#312e81', 'Current (front)'], ['n', LEVEL[0], '#0f766e', 'Done (color = level)'], ['l', '#6366f1', 'Checking'], ['l', '#0d9488', 'BFS tree (parent)'], ['l', '#db2777', 'Shortest path']];
+  },
+  gen(g, o) { return o.mode === 'bip' ? this.genBip(g) : this.genBfs(g, o); },
+  genBfs(g, o) {
+    const { F, st, snap } = recorder(g), n = g.n, adj = adjList(g), s = o.start;
+    const dist = Array(n).fill(-1), parent = Array(n).fill(-1), q = [];
+    const ds = () => ({ q: q.slice(), dist: dist.slice(), parent: parent.slice() });
+    snap(['mcall'], `main() builds the graph with addEdge, then calls bfs(adj, ${s})`, ds());
+    snap(['init'], 'Inside bfs(): dist and parent start at -1 for every vertex (-1 = not visited). The queue is empty', ds());
+    dist[s] = 0; q.push(s); st.nstate[s] = 'queued'; st.badge[s] = 'd=0'; st.out = 'BFS order: ';
+    snap(['d0', 'push0', 'bo'], `dist[${s}] = 0 because ${s} is the start. Push ${s} into the queue`, ds());
+    while (q.length) {
+      const u = q.shift(); st.cur = u; st.nstate[u] = 'current'; st.out += u + ' ';
+      snap(['front', 'pop', 'print'], `Take ${u} from the front of the queue and print it`, ds());
+      for (const v of adj[u]) {
+        const k = ekey(g, u, v), prev = st.estate[k]; st.ptr = v; st.estate[k] = 'active';
+        if (dist[v] === -1) {
+          dist[v] = dist[u] + 1; parent[v] = u; q.push(v); st.nstate[v] = 'queued'; st.badge[v] = 'd=' + dist[v];
+          snap(['loop', 'if', 'setd', 'setp', 'pushv'], `Neighbor ${v} is not visited: dist[${v}] = ${dist[v]}, parent[${v}] = ${u}, push ${v} to the back`, ds());
+          st.estate[k] = 'tree';
+        } else {
+          snap(['loop', 'if'], `Neighbor ${v} already has dist ${dist[v]}, so skip it`, ds());
+          st.estate[k] = prev;
+        }
+      }
+      st.ptr = -1; st.cur = -1; st.nstate[u] = 'done'; st.ncolor[u] = LEVEL[dist[u] % LEVEL.length];
+    }
+    st.out += `\nVertex : Distance from ${s}\n` + dist.map((d, i) => `${i} : ${d}`).join('\n') + '\n';
+    snap(['endp'], 'The queue is empty, so BFS is finished. Print the distance of every vertex', ds());
+    snap(['mcall'], 'bfs() returns to main()', ds());
+    const t = o.target;
+    if (t >= 0) {
+      const p = pathTo(parent, s, t);
+      if (p) {
+        for (let i = 0; i + 1 < p.length; i++) st.estate[ekey(g, p[i], p[i + 1])] = 'path';
+        snap(['endp'], `Task 1: follow parent[] back from ${t}. Shortest path ${p.join(' → ')} uses ${p.length - 1} edge${p.length === 2 ? '' : 's'}`, ds());
+      } else snap(['endp'], `Task 1: dist[${t}] is -1, so there is no path from ${s} to ${t}`, ds());
+    }
+    return F;
+  },
+  genBip(g) {
+    const { F, st, snap } = recorder(g), n = g.n, adj = adjList(g);
+    const color = Array(n).fill(-1); let q = [];
+    const ds = () => ({ q: q.slice(), color: color.slice() });
+    const nm = c => c === 0 ? 'A' : 'B';
+    snap(['c0'], 'No vertex has a color yet (color = -1)', ds());
+    for (let s = 0; s < n; s++) {
+      if (color[s] !== -1) continue;
+      color[s] = 0; q = [s]; st.ncolor[s] = SIDE[0]; st.nstate[s] = 'done';
+      snap(['outer'], `${s} has no color yet: give it color A and push it`, ds());
+      while (q.length) {
+        const u = q.shift(); st.cur = u; st.nstate[u] = 'current';
+        snap(['front'], `Take ${u} (color ${nm(color[u])}) from the queue`, ds());
+        for (const v of adj[u]) {
+          const k = ekey(g, u, v), prev = st.estate[k]; st.ptr = v; st.estate[k] = 'active';
+          if (color[v] === -1) {
+            color[v] = 1 - color[u]; q.push(v); st.ncolor[v] = SIDE[color[v]]; st.nstate[v] = 'done';
+            snap(['give'], `${v} has no color: give it ${nm(color[v])}, the opposite of ${u}, and push it`, ds());
+            st.estate[k] = 'tree';
+          } else if (color[v] === color[u]) {
+            st.estate[k] = 'cycle'; st.out = 'Bipartite: No\n';
+            snap(['conflict'], `${u} and ${v} are joined but both have color ${nm(color[u])}. The graph is NOT bipartite`, ds());
+            return F;
+          } else {
+            snap(['give'], `${v} already has color ${nm(color[v])}, the opposite of ${u}. No problem`, ds());
+            st.estate[k] = prev;
+          }
+        }
+        st.ptr = -1; st.nstate[u] = 'done'; st.cur = -1;
+      }
+    }
+    st.out = 'Bipartite: Yes\n';
+    snap(['yes'], 'Every edge joins color A to color B, so the graph is bipartite', ds());
+    return F;
+  },
+  code(g, o) {
+    if (o.mode === 'bip') return parseCode(`
+// Lab Task 3: steps only. Write the C++ yourself
+// (reuse the BFS code: only the "dist" part changes to "color")
+
+1. color[v] = -1 for every vertex   @c0
+2. For every vertex s that has no color:   @outer
+     color[s] = 0, push s into the queue   @outer
+3. Take u from the front of the queue   @front
+4. For every neighbor v of u:
+     no color yet   -> color[v] = 1 - color[u], push v   @give
+     same color as u -> NOT bipartite, stop   @conflict
+5. Every queue emptied with no conflict -> bipartite   @yes`);
+    return parseCode(`
+void bfs(vector<vector<int>>& adj, int start) {
+  int n = adj.size();
+  vector<int> dist(n, -1);     // -1 = not visited yet   @init
+  vector<int> parent(n, -1);   // to rebuild paths   @init
+  queue<int> q;                // first in, first out   @init
+  dist[start] = 0;             // start = ${o.start}   @d0
+  q.push(start);   @push0
+  cout << "BFS order: ";   @bo
+  while (!q.empty()) {
+    int u = q.front();         // the oldest vertex in the queue   @front
+    q.pop();   @pop
+    cout << u << " ";   @print
+    for (int i = 0; i < adj[u].size(); i++) {
+      int v = adj[u][i];   @loop
+      if (dist[v] == -1) {     // not visited before   @if
+        dist[v] = dist[u] + 1; // one step further than u   @setd
+        parent[v] = u;   @setp
+        q.push(v);             // visit it later   @pushv
+      }
+    }
+  }
+  cout << endl << "Vertex : Distance from " << start << endl;   @endp
+  for (int i = 0; i < n; i++)   @endp
+    cout << i << " : " << dist[i] << endl;   @endp
+}
+
+int main() {
+  vector<vector<int>> adj(${g.n});
+${g.edges.map(e => `  addEdge(adj, ${e.u}, ${e.v});`).join('\n')}
+  bfs(adj, ${o.start});   // start BFS from vertex ${o.start}   @mcall
+  return 0;
+}`);
+  },
+  ds(f, g, o) {
+    const q = f.q.length ? f.q.map(x => `<span class="qbox">${x}</span>`).join('') : '<span class="empty">empty</span>';
+    let h = `<div class="dsrow"><div class="dslabel">queue</div><div class="queue"><span class="qtag">front →</span>${q}<span class="qtag">← back</span></div></div>`;
+    if (o.mode === 'bip') {
+      h += `<table class="tbl"><tr><th>vertex</th>${f.color.map((_, i) => `<th>${i}</th>`).join('')}</tr><tr><td>color</td>${f.color.map(c => `<td>${c === -1 ? '-1' : `<span class="dot" style="background:${SIDE[c]}"></span>${c ? 'B' : 'A'}`}</td>`).join('')}</tr></table>`;
+      return h;
+    }
+    h += `<table class="tbl"><tr><th>vertex</th><th>dist</th><th>parent</th></tr>`;
+    f.dist.forEach((d, i) => { h += `<tr class="${i === f.cur ? 'cur' : i === f.ptr ? 'ptr' : ''}"><td>${i}</td><td>${d === -1 ? '<span style="color:#cbd5e1">-1</span>' : `<span class="dot" style="background:${LEVEL[d % LEVEL.length]}"></span>${d}`}</td><td>${f.parent[i]}</td></tr>`; });
+    return h + '</table>';
+  },
+  helpers(g, l) {
+    const o = l.opts, s = o.start, n = g.n, adj = adjList(g);
+    const dist = Array(n).fill(-1), par = Array(n).fill(-1), q = [s]; dist[s] = 0;
+    while (q.length) { const u = q.shift(); for (const v of adj[u]) if (dist[v] === -1) { dist[v] = dist[u] + 1; par[v] = u; q.push(v); } }
+    let h = `<h4><span class="tag">Task 1</span>Shortest path from ${s} to every vertex</h4><div class="out">`;
+    for (let t = 0; t < n; t++) { const p = pathTo(par, s, t); h += `${t}: ${p ? p.join(' → ') + `   (${p.length - 1} edge${p.length === 2 ? '' : 's'})` : 'no path'}\n`; }
+    h += '</div><p class="hidden-note">Pick a target in Run settings to draw the path on the graph</p>';
+    h += `<h4><span class="tag">Task 3</span>Bipartite check</h4><p class="hidden-note" style="margin:0">Switch Mode to "Bipartite check" and step through the two-coloring. Add an edge that closes an odd cycle (for example 1-2) to see it fail</p>`;
+    h += `<h4><span class="tag">Task 2</span>BFS on a grid</h4><p class="hidden-note" style="margin:0">A maze cell (r, c) is vertex r * cols + c, and its neighbors are the open cells up, down, left and right. Run the same BFS from S and follow parent[] back from E</p>`;
+    return h;
+  },
+  viva: [
+    ['Why does BFS give shortest paths only for unweighted graphs?', 'BFS counts edges, not weights. With weights, a path with more edges can still be cheaper. For example 0-1 (weight 10) versus 0-2-1 (weights 1 and 1). For weighted graphs you need Dijkstra'],
+    ['What data structure drives BFS and what drives DFS?', 'BFS uses a queue (first in, first out), so old vertices are processed first and the search spreads level by level. DFS uses a stack (last in, first out), either the recursion call stack or an explicit stack'],
+  ],
+};
+
+/* ---------------- Lab 4 ---------------- */
+const lab4 = {
+  num: 4, title: 'Depth-First Search (DFS)',
+  objective: 'Implement recursive and iterative DFS',
+  theory: 'DFS goes as deep as possible along a branch before backtracking, using recursion or an explicit stack',
+  chips: [['Time', 'O(V + E)'], ['Space', 'O(V)'], ['Drives it', 'stack (LIFO)']],
+  graphs: { main: EX.six() }, example: { main: () => EX.six() },
+  opts: { mode: 'rec', start: 0 }, h: { a: 0, b: 5 }, jumpEnd: false,
+  spec: [
+    { k: 'mode', type: 'select', label: 'Version', choices: [['rec', 'Recursive DFS'], ['iter', 'Iterative DFS (own stack)']] },
+    { k: 'start', type: 'vertex', label: 'Start vertex' },
+  ],
+  legendFor(o) {
+    return [['n', '#fff', '#94a3b8', 'Not visited'], o.mode === 'rec' ? ['n', '#fde68a', '#b45309', 'On the call stack'] : ['n', '#fef3c7', '#d97706', 'On the stack'], ['n', '#4f46e5', '#312e81', 'Current'], ['n', '#ccfbf1', '#0f766e', o.mode === 'rec' ? 'Finished' : 'Visited'], ['l', '#6366f1', 'Checking'], ['l', '#0d9488', 'DFS tree']];
+  },
+  gen(g, o) { return o.mode === 'iter' ? this.genIter(g, o) : this.genRec(g, o); },
+  genRec(g, o) {
+    const { F, st, snap } = recorder(g), n = g.n, adj = adjList(g);
+    const visited = Array(n).fill(false), disc = Array(n).fill(0), fin = Array(n).fill(0), stack = []; let t = 0;
+    const ds = () => ({ stack: stack.slice(), visited: visited.slice(), disc: disc.slice(), fin: fin.slice() });
+    const bdg = u => { if (o.helpers) st.badge[u] = fin[u] ? `${disc[u]}/${fin[u]}` : `${disc[u]}/-`; };
+    st.out = 'Recursive DFS: ';
+    snap(['mvis'], 'main(): nobody is visited yet. Print "Recursive DFS: "', ds());
+    snap(['mcall'], `main() calls dfsRecursive(adj, ${o.start}, visited)`, ds());
+    const dfs = u => {
+      stack.push(u); visited[u] = true; disc[u] = ++t; st.cur = u; st.nstate[u] = 'current'; st.out += u + ' '; bdg(u);
+      snap(['mark', 'print'], `dfsRecursive(${u}): mark ${u} as visited and print it`, ds());
+      for (const v of adj[u]) {
+        const k = ekey(g, u, v), prev = st.estate[k]; st.ptr = v; st.estate[k] = 'active';
+        if (!visited[v]) {
+          snap(['loop', 'if', 'rec'], `Neighbor ${v} is not visited, so go deeper: call dfsRecursive(${v})`, ds());
+          st.estate[k] = 'tree'; st.ptr = -1; st.nstate[u] = 'active';
+          dfs(v);
+          st.nstate[u] = 'current'; st.cur = u;
+          snap(['rec'], `Back in dfsRecursive(${u}) because ${v} is finished (backtrack)`, ds());
+        } else {
+          snap(['loop', 'if'], `Neighbor ${v} is already visited, so skip it`, ds());
+          st.estate[k] = prev;
+        }
+      }
+      st.ptr = -1; fin[u] = ++t; st.nstate[u] = 'done'; bdg(u); stack.pop(); st.cur = stack.length ? stack[stack.length - 1] : -1;
+      snap(['close'], `All neighbors of ${u} are checked. dfsRecursive(${u}) returns`, ds());
+    };
+    dfs(o.start);
+    snap(['mcall'], 'dfsRecursive returns to main(). DFS is finished. Compare the output with the Expected Output in the manual', ds());
+    return F;
+  },
+  genIter(g, o) {
+    const { F, st, snap } = recorder(g), n = g.n, adj = adjList(g);
+    const visited = Array(n).fill(false), from = Array(n).fill(-1), s = []; let order = 0;
+    const ds = () => ({ s: s.slice(), visited: visited.slice() });
+    st.out = 'Iterative DFS: ';
+    snap(['imain'], `main() prints "Iterative DFS: " and calls dfsIterative(adj, ${o.start})`, ds());
+    s.push(o.start); st.nstate[o.start] = 'queued';
+    snap(['ipush0'], `Inside dfsIterative: push the start vertex ${o.start} onto the stack`, ds());
+    while (s.length) {
+      const u = s.pop(); st.cur = u;
+      if (visited[u]) { snap(['itop', 'ipop', 'iskip'], `Pop ${u} from the top. It is already visited, so skip it (continue)`, ds()); continue; }
+      visited[u] = true; st.nstate[u] = 'current'; st.out += u + ' '; st.badge[u] = '#' + (++order);
+      if (from[u] >= 0) st.estate[ekey(g, from[u], u)] = 'tree';
+      snap(['itop', 'ipop', 'imark', 'iprint'], `Pop ${u} from the top, mark it visited and print it`, ds());
+      for (const v of adj[u]) {
+        const k = ekey(g, u, v), prev = st.estate[k]; st.ptr = v; st.estate[k] = 'active';
+        if (!visited[v]) { s.push(v); from[v] = u; st.nstate[v] = 'queued'; snap(['ifor', 'ipush'], `Neighbor ${v} is not visited: push it. The last one pushed is taken first`, ds()); }
+        else snap(['ifor'], `Neighbor ${v} is already visited, do not push it`, ds());
+        st.estate[k] = prev;
+      }
+      st.ptr = -1; st.nstate[u] = 'done'; st.cur = -1;
+    }
+    snap(['iend'], 'The stack is empty, so DFS is finished', ds());
+    snap(['imain'], 'dfsIterative returns to main(). The order differs from the recursive one, and both are correct', ds());
+    return F;
+  },
+  code(g, o) {
+    if (o.mode === 'iter') return parseCode(`
+void dfsIterative(vector<vector<int>>& adj, int start) {
+  vector<bool> visited(adj.size(), false);
+  stack<int> s;                  // last in, first out
+  s.push(start);                 // start = ${o.start}   @ipush0
+  while (!s.empty()) {
+    int u = s.top();             // the newest vertex on the stack   @itop
+    s.pop();   @ipop
+    if (visited[u]) continue;    // already visited: skip   @iskip
+    visited[u] = true;   @imark
+    cout << u << " ";   @iprint
+    // push all unvisited neighbors (the last one pushed is visited first)
+    for (int i = 0; i < adj[u].size(); i++) {   @ifor
+      if (!visited[adj[u][i]]) s.push(adj[u][i]);   @ipush
+    }
+  }
+}   @iend
+
+// in main()
+cout << "Iterative DFS: ";   @imain
+dfsIterative(adj, ${o.start});   @imain`);
+    return parseCode(`
+void dfsRecursive(vector<vector<int>>& adj, int u, vector<bool>& visited) {
+  visited[u] = true;             // mark u as visited   @mark
+  cout << u << " ";   @print
+  for (int i = 0; i < adj[u].size(); i++) {
+    int v = adj[u][i];   @loop
+    if (!visited[v]) {           // go deeper only into unvisited neighbors   @if
+      dfsRecursive(adj, v, visited);   @rec
+    }
+  }
+}   @close
+
+// in main()
+vector<bool> visited(n, false);   @mvis
+cout << "Recursive DFS: ";   @mvis
+dfsRecursive(adj, ${o.start}, visited);   @mcall`);
+  },
+  ds(f, g, o) {
+    let h = '';
+    if (o.mode === 'iter') {
+      h += `<div class="dsrow"><div class="dslabel">stack (top first)</div><div class="stackv">${f.s.length ? f.s.slice().reverse().map((x, i) => `<div class="sbox ${i === 0 ? 'top' : ''}">${x}${i === 0 ? '   ← top' : ''}</div>`).join('') : '<span class="empty">empty</span>'}</div></div>`;
+    } else {
+      h += `<div class="dsrow"><div class="dslabel">call stack (top first)</div><div class="stackv">${f.stack.length ? f.stack.slice().reverse().map((x, i) => `<div class="sbox ${i === 0 ? 'top' : ''}">dfsRecursive(${x})${i === 0 ? '   ← running' : ''}</div>`).join('') : '<span class="empty">empty</span>'}</div></div>`;
+    }
+    h += `<table class="tbl"><tr><th>vertex</th>${f.visited.map((_, i) => `<th>${i}</th>`).join('')}</tr><tr><td>visited</td>${f.visited.map(v => `<td>${v ? '<span class="yes">T</span>' : '<span style="color:#cbd5e1">F</span>'}</td>`).join('')}</tr>`;
+    if (o.mode === 'rec' && o.helpers) h += `<tr><td>disc</td>${f.disc.map(x => `<td>${x || '-'}</td>`).join('')}</tr><tr><td>finish</td>${f.fin.map(x => `<td>${x || '-'}</td>`).join('')}</tr>`;
+    return h + '</table>';
+  },
+  helpers(g, l) {
+    const o = l.opts, n = g.n, a = Math.min(l.h.a, n - 1), b = Math.min(l.h.b, n - 1);
+    const vs = (k, val) => `<select data-h="${k}">${Array.from({ length: n }, (_, i) => `<option ${i === val ? 'selected' : ''}>${i}</option>`).join('')}</select>`;
+    const ra = reach(g, a), rs = reach(g, o.start);
+    let h = `<h4><span class="tag">Task 1</span>Discovery and finish times</h4><p class="hidden-note" style="margin:0">In Recursive mode each vertex shows disc/finish on the graph and in the table. A vertex finishes only after everything below it finishes</p>`;
+    h += `<h4><span class="tag">Task 2</span>Does a path exist?</h4><div class="row">from ${vs('a', a)} to ${vs('b', b)}</div><div class="out">${ra[b] ? `<span class="yes">Yes</span>: a DFS from ${a} reaches ${b}` : `<span class="no">No</span>: a DFS from ${a} never reaches ${b}`}</div>`;
+    h += `<h4><span class="tag">Task 3</span>Vertices reachable from ${o.start}</h4><div class="out">${rs.filter(x => x).length} vertices: ${rs.map((x, i) => x ? i : null).filter(x => x !== null).join(', ')}</div>`;
+    return h;
+  },
+  viva: [
+    ['What is the risk of recursive DFS on a very deep graph?', 'Every call adds a frame to the call stack. On a long chain (for example 10^6 vertices in a line) the recursion depth reaches V and the program can crash with a stack overflow. The iterative version keeps its stack on the heap and avoids this'],
+    ['Can DFS find shortest paths? Why or why not?', 'Not in general. DFS follows one branch as deep as it can, so the first path it finds to a vertex can be much longer than the shortest one. Only BFS (unweighted) or Dijkstra (weighted) guarantee shortest paths. On a tree it works because there is only one path'],
+  ],
+};
+
+/* ---------------- Lab 5 ---------------- */
+const lab5 = {
+  num: 5, title: 'Connected Components and Cycle Detection',
+  objective: 'Count connected components and detect cycles in undirected and directed graphs',
+  theory: 'Each fresh DFS start is a new component. Undirected: a visited vertex that is not the parent means a cycle. Directed: reaching an IN_PROGRESS vertex means a cycle',
+  chips: [['Time', 'O(V + E)'], ['Space', 'O(V)']],
+  graphs: { und: EX.seven(), dir: EX.dir() }, example: { und: () => EX.seven(), dir: () => EX.dir() },
+  opts: { mode: 'comp' }, jumpEnd: false,
+  gkey: o => o.mode === 'dcyc' ? 'dir' : 'und',
+  spec: [{ k: 'mode', type: 'select', label: 'Part', choices: [['comp', 'Part 1: count components'], ['ucyc', 'Part 2: cycle in undirected graph'], ['dcyc', 'Part 3: cycle in directed graph']] }],
+  legendFor(o) {
+    if (o.mode === 'comp') return [['n', '#fff', '#94a3b8', 'Not visited'], ['n', '#4f46e5', '#312e81', 'Current'], ['n', COMP[0], '#0f766e', 'Fill = component'], ['l', '#6366f1', 'Checking'], ['l', '#0d9488', 'DFS tree']];
+    if (o.mode === 'ucyc') return [['n', '#fff', '#94a3b8', 'Not visited'], ['n', '#fde68a', '#b45309', 'On the DFS path'], ['n', '#4f46e5', '#312e81', 'Current'], ['n', '#ccfbf1', '#0f766e', 'Finished'], ['l', '#0d9488', 'DFS tree'], ['l', '#dc2626', 'Cycle']];
+    return [['n', '#fff', '#94a3b8', 'NOT_VISITED'], ['n', '#fde68a', '#b45309', 'IN_PROGRESS'], ['n', '#ccfbf1', '#0f766e', 'DONE'], ['r', '', '#4f46e5', 'Current'], ['l', '#0d9488', 'DFS tree'], ['l', '#dc2626', 'Cycle']];
+  },
+  gen(g, o) { return o.mode === 'dcyc' ? this.genD(g, o) : o.mode === 'ucyc' ? this.genU(g, o) : this.genC(g); },
+  genC(g) {
+    const { F, st, snap } = recorder(g), n = g.n, adj = adjList(g);
+    const visited = Array(n).fill(false), comp = Array(n).fill(-1); let count = 0;
+    const ds = () => ({ visited: visited.slice(), comp: comp.slice(), count });
+    snap(['cmain'], 'main() calls countComponents(g)', ds());
+    snap(['cinit'], 'Inside countComponents: nobody is visited yet and count = 0', ds());
+    const dfs = (u, c) => {
+      visited[u] = true; comp[u] = c; st.ncolor[u] = COMP[c % COMP.length]; st.nstate[u] = 'current'; st.cur = u; st.badge[u] = 'C' + (c + 1);
+      snap(['dmark'], `dfs(${u}): mark ${u} visited. It belongs to component #${c + 1}`, ds());
+      for (const v of adj[u]) {
+        const k = ekey(g, u, v), prev = st.estate[k]; st.ptr = v; st.estate[k] = 'active';
+        if (!visited[v]) { snap(['dloop', 'drec'], `Neighbor ${v} is not visited: go deeper`, ds()); st.estate[k] = 'tree'; st.ptr = -1; st.nstate[u] = 'done'; dfs(v, c); st.cur = u; st.nstate[u] = 'current'; }
+        else { snap(['dloop'], `Neighbor ${v} is already visited`, ds()); st.estate[k] = prev; }
+      }
+      st.ptr = -1; st.nstate[u] = 'done';
+    };
+    for (let i = 0; i < n; i++) {
+      st.cur = -1; st.ptr = i;
+      if (visited[i]) { snap(['couter'], `Vertex ${i} was already reached by an earlier DFS, so it is not a new component`, ds()); continue; }
+      snap(['couter', 'cif'], `Vertex ${i} is not visited, so it starts a new component (#${count + 1})`, ds());
+      st.ptr = -1; dfs(i, count); count++; st.cur = -1;
+      snap(['ccount'], `The DFS from ${i} is finished. count = ${count}`, ds());
+    }
+    st.ptr = -1;
+    snap(['cprint'], `Every vertex is checked. Return count = ${count}`, ds());
+    st.out = `Components: ${count}\n`;
+    snap(['cmain'], `Back in main(): print "Components: ${count}"`, ds());
+    return F;
+  },
+  genU(g, o) {
+    const { F, st, snap } = recorder(g), n = g.n, adj = adjList(g);
+    const visited = Array(n).fill(false), par = Array(n).fill(-1); let cycle = false, cyc = null;
+    const ds = () => ({ visited: visited.slice(), par: par.slice(), cycle });
+    snap(['uinit'], 'Nobody is visited yet. Try a DFS from every unvisited vertex', ds());
+    const hc = (u, p) => {
+      visited[u] = true; par[u] = p; st.nstate[u] = 'current'; st.cur = u;
+      snap(['umark'], `hasCycleUndirected(${u}, parent = ${p}): mark ${u} visited`, ds());
+      for (const v of adj[u]) {
+        const k = ekey(g, u, v), prev = st.estate[k]; st.ptr = v; st.estate[k] = 'active';
+        if (!visited[v]) {
+          snap(['uloop', 'uif', 'urec'], `Neighbor ${v} is not visited: go deeper with parent = ${u}`, ds());
+          st.estate[k] = 'tree'; st.ptr = -1; st.nstate[u] = 'active';
+          if (hc(v, u)) { st.cur = u; snap(['urec'], `A cycle was found below ${u}, so return true`, ds()); return true; }
+          st.cur = u; st.nstate[u] = 'current';
+        } else if (v !== p) {
+          st.estate[k] = 'cycle';
+          cyc = []; for (let x = u; x !== v && x !== -1; x = par[x]) cyc.push(x); cyc.push(v);
+          snap(['uloop', 'uelse', 'ufound'], `${v} is visited and is NOT the parent of ${u}. We reached ${v} a second way: cycle found`, ds());
+          return true;
+        } else {
+          snap(['uloop', 'uelse'], `${v} is the parent of ${u}. That is just the edge we came in on, so it is not a cycle`, ds());
+          st.estate[k] = prev;
+        }
+      }
+      st.ptr = -1; st.nstate[u] = 'done';
+      snap(['ufalse'], `No cycle below ${u}. Return false`, ds());
+      return false;
+    };
+    for (let i = 0; i < n; i++) {
+      if (visited[i]) continue;
+      st.cur = -1; st.ptr = -1;
+      snap(['umain'], `Vertex ${i} is not visited: call hasCycleUndirected(${i}, -1)`, ds());
+      if (hc(i, -1)) cycle = true;
+    }
+    st.cur = -1; st.ptr = -1; st.out = `Undirected cycle: ${cycle ? 'Yes' : 'No'}\n`;
+    snap(['uprint'], cycle ? 'A cycle was found, so the program prints Yes' : 'No DFS found a second way to reach a vertex, so there is no cycle', ds());
+    if (cyc && o.helpers) {
+      for (let i = 0; i + 1 < cyc.length; i++) st.estate[ekey(g, cyc[i], cyc[i + 1])] = 'cycle';
+      snap(['uprint'], `The cycle: ${[...cyc].reverse().join(' - ')} - ${cyc[cyc.length - 1]}`, ds());
+    }
+    return F;
+  },
+  genD(g, o) {
+    const { F, st, snap } = recorder(g), n = g.n, adj = adjList(g);
+    const state = Array(n).fill(0), path = []; let dirCycle = false, cyc = null;
+    const ds = () => ({ state: state.slice(), path: path.slice() });
+    snap(['dinit'], 'Every vertex starts as NOT_VISITED', ds());
+    const hd = u => {
+      state[u] = 1; path.push(u); st.nstate[u] = 'active'; st.cur = u;
+      snap(['dprog'], `${u} becomes IN_PROGRESS: it is on the current DFS path`, ds());
+      for (const v of adj[u]) {
+        const k = ekey(g, u, v), prev = st.estate[k]; st.ptr = v; st.estate[k] = 'active';
+        if (state[v] === 1) {
+          st.estate[k] = 'cycle'; cyc = path.slice(path.indexOf(v)).concat(v);
+          snap(['dloop', 'dfound'], `${v} is IN_PROGRESS, so ${u} → ${v} goes back to the current path: cycle found`, ds());
+          return true;
+        }
+        if (state[v] === 0) {
+          snap(['dloop', 'drec'], `${v} is NOT_VISITED: go deeper`, ds());
+          st.estate[k] = 'tree'; st.ptr = -1;
+          if (hd(v)) { st.cur = u; snap(['drec'], `A cycle was found below ${u}, so return true`, ds()); return true; }
+          st.cur = u;
+        } else {
+          snap(['dloop'], `${v} is DONE. It is not on the current path, so this edge cannot close a cycle`, ds());
+          st.estate[k] = prev;
+        }
+      }
+      st.ptr = -1; state[u] = 2; path.pop(); st.nstate[u] = 'done';
+      snap(['ddone'], `Every edge out of ${u} is checked: ${u} becomes DONE`, ds());
+      return false;
+    };
+    for (let i = 0; i < n; i++) {
+      if (state[i] !== 0) continue;
+      st.cur = -1; st.ptr = -1;
+      snap(['dmain'], `Vertex ${i} is NOT_VISITED: call hasCycleDirected(${i})`, ds());
+      if (hd(i)) dirCycle = true;
+    }
+    st.cur = -1; st.ptr = -1; st.out = `Directed cycle: ${dirCycle ? 'Yes' : 'No'}\n`;
+    snap(['dprint'], dirCycle ? 'A cycle was found, so the program prints Yes' : 'No edge ever led back to an IN_PROGRESS vertex. The graph is a DAG', ds());
+    if (cyc && o.helpers) {
+      for (let i = 0; i + 1 < cyc.length; i++) st.estate[ekey(g, cyc[i], cyc[i + 1])] = 'cycle';
+      snap(['dprint'], `Task 3: the cycle is ${cyc.join(' → ')}`, ds());
+    }
+    return F;
+  },
+  code(g, o) {
+    if (o.mode === 'comp') return parseCode(`
+void dfs(vector<vector<int>>& adj, int u, vector<bool>& visited) {
+  visited[u] = true;   @dmark
+  for (int i = 0; i < adj[u].size(); i++) {
+    int v = adj[u][i];   @dloop
+    if (!visited[v]) dfs(adj, v, visited);   @drec
+  }
+}
+
+int countComponents(vector<vector<int>>& adj) {
+  vector<bool> visited(adj.size(), false);   @cinit
+  int count = 0;   @cinit
+  for (int i = 0; i < adj.size(); i++) {   @couter
+    if (!visited[i]) {          // no earlier DFS reached i   @cif
+      dfs(adj, i, visited);     // so it is a new component   @cif
+      count++;   @ccount
+    }
+  }
+  return count;   @cprint
+}
+
+// in main()
+cout << "Components: " << countComponents(g) << endl;   @cmain`);
+    if (o.mode === 'ucyc') return parseCode(`
+bool hasCycleUndirected(vector<vector<int>>& adj, int u, int parent,
+                        vector<bool>& visited) {
+  visited[u] = true;   @umark
+  for (int i = 0; i < adj[u].size(); i++) {
+    int v = adj[u][i];   @uloop
+    if (!visited[v]) {   @uif
+      if (hasCycleUndirected(adj, v, u, visited)) return true;   @urec
+    } else if (v != parent) {   @uelse
+      return true;              // visited and not the parent -> cycle   @ufound
+    }
+  }
+  return false;   @ufalse
+}
+
+// in main()
+vector<bool> visited(${g.n}, false);   @uinit
+bool cycle = false;   @uinit
+for (int i = 0; i < ${g.n}; i++) {
+  if (!visited[i] && hasCycleUndirected(g, i, -1, visited)) cycle = true;   @umain
+}
+cout << "Undirected cycle: " << (cycle ? "Yes" : "No") << endl;   @uprint`);
+    return parseCode(`
+const int NOT_VISITED = 0;   // not reached yet
+const int IN_PROGRESS = 1;   // on the current DFS path
+const int DONE = 2;          // finished completely
+
+bool hasCycleDirected(vector<vector<int>>& adj, int u, vector<int>& state) {
+  state[u] = IN_PROGRESS;   @dprog
+  for (int i = 0; i < adj[u].size(); i++) {
+    int v = adj[u][i];   @dloop
+    if (state[v] == IN_PROGRESS) return true;   // back to the current path   @dfound
+    if (state[v] == NOT_VISITED && hasCycleDirected(adj, v, state)) return true;   @drec
+  }
+  state[u] = DONE;   @ddone
+  return false;   @ddone
+}
+
+// in main()
+vector<int> state(${g.n}, NOT_VISITED);   @dinit
+bool dirCycle = false;   @dinit
+for (int i = 0; i < ${g.n}; i++) {
+  if (state[i] == NOT_VISITED && hasCycleDirected(d, i, state)) dirCycle = true;   @dmain
+}
+cout << "Directed cycle: " << (dirCycle ? "Yes" : "No") << endl;   @dprint`);
+  },
+  ds(f, g, o) {
+    if (o.mode === 'comp') {
+      let h = `<div class="dsrow"><span class="pill">count = ${f.count}</span></div><table class="tbl"><tr><th>vertex</th>${f.visited.map((_, i) => `<th>${i}</th>`).join('')}</tr>`;
+      h += `<tr><td>visited</td>${f.visited.map(v => `<td>${v ? '<span class="yes">T</span>' : '<span style="color:#cbd5e1">F</span>'}</td>`).join('')}</tr>`;
+      h += `<tr><td>component</td>${f.comp.map(c => `<td>${c < 0 ? '-' : `<span class="dot" style="background:${COMP[c % COMP.length]}"></span>${c + 1}`}</td>`).join('')}</tr></table>`;
+      return h;
+    }
+    if (o.mode === 'ucyc') {
+      let h = `<table class="tbl"><tr><th>vertex</th>${f.visited.map((_, i) => `<th>${i}</th>`).join('')}</tr>`;
+      h += `<tr><td>visited</td>${f.visited.map(v => `<td>${v ? '<span class="yes">T</span>' : '<span style="color:#cbd5e1">F</span>'}</td>`).join('')}</tr>`;
+      h += `<tr><td>parent</td>${f.par.map((p, i) => `<td>${f.visited[i] ? p : '-'}</td>`).join('')}</tr></table>`;
+      return h;
+    }
+    const names = ['NOT_VISITED', 'IN_PROGRESS', 'DONE'];
+    let h = `<table class="tbl h"><tr><th>vertex</th><th>state</th></tr>${f.state.map((s, i) => `<tr class="${i === f.cur ? 'cur' : i === f.ptr ? 'ptr' : ''}"><td>${i}</td><td style="text-align:left"><span class="state st${s}">${names[s]}</span></td></tr>`).join('')}</table>`;
+    h += `<div class="dsrow" style="margin-top:12px"><div class="dslabel">current DFS path (the IN_PROGRESS vertices)</div>${f.path.length ? `<span class="pill" style="background:#fde68a;color:#78350f">${f.path.join(' → ')}</span>` : '<span class="empty">empty</span>'}</div>`;
+    return h;
+  },
+  helpers(g, l) {
+    const o = l.opts;
+    if (o.mode === 'dcyc') {
+      const n = g.n, adj = adjList(g), st = Array(n).fill(0), path = []; let cyc = null;
+      const hd = u => { st[u] = 1; path.push(u); for (const v of adj[u]) { if (st[v] === 1) { cyc = path.slice(path.indexOf(v)).concat(v); return true; } if (st[v] === 0 && hd(v)) return true; } st[u] = 2; path.pop(); return false; };
+      for (let i = 0; i < n && !cyc; i++) if (st[i] === 0) hd(i);
+      const back = findEdge(g, 2, 0) >= 0;
+      return `<h4><span class="tag">Task 3</span>Print the actual cycle</h4><div class="out">${cyc ? 'Cycle: ' + cyc.join(' → ') : 'No cycle: the graph is a DAG'}</div>
+        <p class="hidden-note">Keep the path of IN_PROGRESS vertices. When u → v hits an IN_PROGRESS v, the cycle is the part of the path from v to u, then back to v</p>
+        <div class="row"><button class="btn sm" data-act="toggle20">${back ? 'Remove edge 2 → 0 (makes it a DAG)' : 'Add edge 2 → 0 back'}</button></div>`;
+    }
+    const n = g.n, adj = adjList(g), comp = Array(n).fill(-1); let c = 0;
+    for (let i = 0; i < n; i++) if (comp[i] < 0) { const q = [i]; comp[i] = c; while (q.length) { const u = q.pop(); for (const v of adj[u]) if (comp[v] < 0) { comp[v] = c; q.push(v); } } c++; }
+    let h = `<h4><span class="tag">Task 1</span>Vertices of each component</h4><div class="out">${Array.from({ length: c }, (_, k) => `Component ${k + 1}: ${comp.map((x, i) => x === k ? i : null).filter(x => x !== null).join(' ')}`).join('\n')}</div>`;
+    const has02 = n > 2 && findEdge(g, 0, 2) >= 0;
+    h += `<h4><span class="tag">Task 2</span>Add edge 0-2 and detect the cycle</h4><div class="row">${n > 2 ? `<button class="btn sm" data-act="toggle02">${has02 ? 'Remove edge 0-2' : 'Add edge 0-2'}</button>` : ''}<span class="hidden-note">Then pick "Part 2" and step through</span></div>`;
+    return h;
+  },
+  viva: [
+    ['Why can’t the “visited and not parent” rule be used for directed graphs?', 'In a directed graph you can reach an already visited vertex without any cycle. Example: 0 → 1, 0 → 2, 2 → 1. When DFS from 2 sees 1, it is visited and is not the parent, yet there is no cycle. What matters is whether that vertex is still on the current path'],
+    ['What does the IN_PROGRESS state represent and why is it needed?', 'It marks vertices on the current DFS path, whose calls have not returned yet. Reaching one again means we went back to an ancestor, which closes a cycle. DONE vertices are fully explored, so reaching them is safe. Two states (visited or not) cannot tell these cases apart'],
+  ],
+};
+
+const LABS = [lab1, lab2, lab3, lab4, lab5];
+LABS.forEach(l => { l.opts.helpers = true; });
+
+/* ---------------- app state ---------------- */
+const S = { lab: 0, frames: [], idx: 0, timer: null, edit: false, sel: -1, code: [], helpers: true };
+const L = () => LABS[S.lab];
+const gk = () => L().gkey ? L().gkey(L().opts) : 'main';
+const G = () => L().graphs[gk()];
+
+function clampOpts() {
+  const l = L(), n = G().n;
+  for (const sp of l.spec) if (sp.type === 'vertex') {
+    const v = l.opts[sp.k];
+    if (v == null || v >= n) l.opts[sp.k] = sp.none ? -1 : Math.min(n - 1, sp.k === 'hasA' ? 1 : sp.k === 'hasB' ? 2 : 0);
+    if (!sp.none && l.opts[sp.k] < 0) l.opts[sp.k] = 0;
+  }
+}
+function regen(jump) {
+  stop();
+  const l = L(), g = G();
+  clampOpts(); l.opts.helpers = S.helpers;
+  if (g.n === 0) { S.frames = [{ lines: [], msg: 'Add a vertex to begin', out: '', nstate: [], ncolor: [], badge: [], estate: {}, cur: -1, ptr: -1, empty: true }]; S.code = []; }
+  else { S.frames = l.gen(g, l.opts); S.code = l.code(g, l.opts); }
+  const last = S.frames.length - 1;
+  S.idx = jump === 'end' ? last : jump === 'keep' ? Math.min(S.idx, last) : 0;
+  renderCode(); renderOpts(); renderLegend(); renderHelpers(); renderEditorBits(); render();
+}
+
+/* ---------------- rendering ---------------- */
+function renderTabs() {
+  $('#tabs').innerHTML = LABS.map((l, i) => `<button class="tab ${i === S.lab ? 'on' : ''}" data-lab="${i}"><b>Lab ${l.num}</b>${l.title.replace('Graph Representation: ', '').replace('Connected Components and Cycle Detection', 'Components &amp; Cycles').replace(/ \((BFS|DFS)\)/, '')}</button>`).join('');
+}
+function renderIntro() {
+  const l = L();
+  $('#intro').innerHTML = `<div><h2>Lab ${l.num}: ${l.title}</h2><p class="obj"><b>Objective:</b> ${l.objective}</p><p class="theory">${l.theory}</p></div><div class="chips">${l.chips.map(c => `<span class="chip">${c[0]}: <b>${c[1]}</b></span>`).join('')}</div>`;
+  $('#viva').innerHTML = l.viva.map(v => `<details class="viva"><summary>${v[0]}</summary><p>${v[1]}</p></details>`).join('');
+}
+function renderOpts() {
+  const l = L(), g = G(), o = l.opts;
+  const items = ['<b style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)">Run settings</b>'].concat(l.spec.filter(sp => !sp.show || sp.show(o)).map(sp => {
+    if (sp.type === 'check') return `<label><input type="checkbox" data-opt="${sp.k}" ${(sp.graph ? g[sp.k] : o[sp.k]) ? 'checked' : ''}> ${sp.label}</label>`;
+    if (sp.type === 'select') return `<label>${sp.label} <select data-opt="${sp.k}">${sp.choices.map(c => `<option value="${c[0]}" ${o[sp.k] === c[0] ? 'selected' : ''}>${c[1]}</option>`).join('')}</select></label>`;
+    let opts = sp.none ? `<option value="-1" ${o[sp.k] === -1 ? 'selected' : ''}>none</option>` : '';
+    for (let i = 0; i < g.n; i++) opts += `<option value="${i}" ${o[sp.k] === i ? 'selected' : ''}>${i}</option>`;
+    return `<label>${sp.label} <select data-opt="${sp.k}" data-num="1">${opts}</select></label>`;
+  }));
+  $('#opts').innerHTML = items.length > 1 ? items.join('') : '<span class="hidden-note">Run settings: nothing to set for this lab. Edit the graph or step through main()</span>';
+}
+function renderLegend() {
+  const l = L(), items = l.legendFor ? l.legendFor(l.opts) : l.legend;
+  $('#legend').innerHTML = items.map(it => {
+    if (it[0] === 'n') return `<span><i style="background:${it[1]};border-color:${it[2]}"></i>${it[3]}</span>`;
+    if (it[0] === 'r') return `<span><i style="background:#fff;border-color:${it[2]};border-width:3px"></i>${it[3]}</span>`;
+    if (it[0] === 'l') return `<span><i class="ln" style="border-color:${it[1]};border-top-width:4px"></i>${it[2]}</span>`;
+    if (it[0] === 'd') return `<span><i class="ln" style="border-color:#cbd5e1;border-top-style:dashed"></i>${it[2]}</span>`;
+    return `<span style="color:#dc2626;font-weight:600">${it[3]}</span>`;
+  }).join('');
+}
+function hlCode(t) {
+  const i = t.indexOf('//');
+  let code = i >= 0 ? t.slice(0, i) : t, cm = i >= 0 ? t.slice(i) : '';
+  code = esc(code).replace(/(&quot;.*?&quot;)|\b(class|public|return|for|while|if|else|continue|const|void|bool|int|true|false)\b|\b(vector|pair|queue|stack|cout|endl|make_pair)\b/g,
+    (m, st, kw, ty) => `<span class="${st ? 'st' : kw ? 'kw' : 'ty'}">${m}</span>`);
+  return code + (cm ? `<span class="cm">${esc(cm)}</span>` : '');
+}
+function renderCode() {
+  $('#code').innerHTML = S.code.map((ln, i) => `<div class="cl" data-k="${ln.k || ''}"><span class="no">${i + 1}</span><span>${hlCode(ln.t) || ' '}</span></div>`).join('');
+}
+function render() {
+  const f = S.frames[S.idx], l = L(), g = G();
+  drawGraph(f);
+  $('#msg').textContent = f.msg;
+  $('#out').innerHTML = esc(f.out) + '<span class="cur"></span>';
+  $('#ds').innerHTML = '<div class="dslabel" style="font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:11.5px">Data structures</div>' + (f.empty ? '<span class="empty">No vertices</span>' : l.ds(f, g, l.opts));
+  $('#miniOut').innerHTML = esc(f.out) + '<span class="cur"></span>';
+  const mo = $('#miniOut'); if (mo) mo.scrollTop = mo.scrollHeight;
+  const set = new Set(f.lines), focusKey = f.lines[f.lines.length - 1]; let focus = null;
+  document.querySelectorAll('#code .cl').forEach(el => { const on = !!el.dataset.k && set.has(el.dataset.k); el.classList.toggle('hot', on); if (on && !focus && el.dataset.k === focusKey) focus = el; });
+  if (!focus) focus = document.querySelector('#code .cl.hot');
+  if (focus) {
+    const box = $('#code'), r = focus.getBoundingClientRect(), br = box.getBoundingClientRect();
+    if (r.top < br.top + 24 || r.bottom > br.bottom - 24) box.scrollTo({ top: box.scrollTop + (r.top - br.top) - box.clientHeight / 3, behavior: S.timer ? 'auto' : 'smooth' });
+  }
+  const n = S.frames.length;
+  $('#scrub').max = n - 1; $('#scrub').value = S.idx;
+  $('#stepno').textContent = `${S.idx + 1} / ${n}`;
+  $('#bPrev').disabled = $('#bFirst').disabled = S.idx === 0;
+  $('#bNext').disabled = $('#bLast').disabled = S.idx === n - 1;
+  $('#bPlay').innerHTML = S.timer ? '❚❚ Pause' : (S.idx === n - 1 ? '↻ Replay' : '▶ Play');
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+function drawGraph(f) {
+  const g = G(), svg = $('#g');
+  f = f || S.frames[S.idx];
+  const markers = ['normal', 'pending', 'active', 'tree', 'cycle', 'path'];
+  const mcol = { normal: '#94a3b8', pending: '#cbd5e1', active: '#6366f1', tree: '#0d9488', cycle: '#dc2626', path: '#db2777' };
+  let h = '<defs>' + markers.map(m => `<marker id="ar-${m}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${mcol[m]}"/></marker>`).join('') + '</defs>';
+  const P = g.pos;
+  let labels = '';
+  const order = { pending: 0, normal: 1, tree: 2, active: 3, path: 4, cycle: 5 };
+  const es = g.edges.map(e => ({ e, s: (f.estate && f.estate[ekey(g, e.u, e.v)]) || 'normal' })).sort((a, b) => order[a.s] - order[b.s]);
+  for (const { e, s } of es) {
+    const a = P[e.u], b = P[e.v]; if (!a || !b) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    const curved = g.directed && findEdge(g, e.v, e.u) >= 0;
+    const off = curved ? 18 : 0, nx = -uy, ny = ux;
+    const cx = (a.x + b.x) / 2 + nx * off * 2, cy = (a.y + b.y) / 2 + ny * off * 2;
+    const endPad = R + (g.directed ? 3 : 0);
+    let path, mx, my;
+    if (curved) {
+      const sx = cx - a.x, sy = cy - a.y, sd = Math.hypot(sx, sy), tx = b.x - cx, ty = b.y - cy, td = Math.hypot(tx, ty);
+      const x1 = a.x + sx / sd * R, y1 = a.y + sy / sd * R, x2 = b.x - tx / td * endPad, y2 = b.y - ty / td * endPad;
+      path = `M${x1},${y1} Q${cx},${cy} ${x2},${y2}`; mx = .25 * a.x + .5 * cx + .25 * b.x; my = .25 * a.y + .5 * cy + .25 * b.y;
+    } else {
+      path = `M${a.x + ux * R},${a.y + uy * R} L${b.x - ux * endPad},${b.y - uy * endPad}`; mx = (a.x + b.x) / 2; my = (a.y + b.y) / 2;
+    }
+    h += `<path class="edge e-${s}" d="${path}" ${g.directed ? `marker-end="url(#ar-${s})"` : ''}/>`;
+    if (g.weighted) labels += `<g class="wlbl"><rect x="${mx - 12}" y="${my - 10}" width="24" height="20" rx="6"/><text x="${mx}" y="${my}">${e.w}</text></g>`;
+  }
+  h += labels;
+  for (let i = 0; i < g.n; i++) {
+    const p = P[i], st = (f.nstate && f.nstate[i]) || 'none', fill = f.ncolor && f.ncolor[i] && st !== 'current' ? `style="fill:${f.ncolor[i]}"` : '';
+    const badge = f.badge && f.badge[i];
+    h += `<g class="node s-${st}" data-v="${i}" transform="translate(${p.x},${p.y})">`;
+    if (f.ptr === i) h += `<circle class="ring-ptr" r="${R + 6}"/>`;
+    if (f.cur === i && st !== 'current') h += `<circle class="ring-cur" r="${R + 5}"/>`;
+    if (S.sel === i) h += `<circle class="ring-sel" r="${R + 7}"/>`;
+    h += `<circle class="body" r="${R}" ${fill}/><text class="lbl">${i}</text>`;
+    if (badge) h += `<text class="badge" y="${p.y > 340 ? -(R + 8) : R + 16}">${esc(badge)}</text>`;
+    h += '</g>';
+  }
+  svg.innerHTML = h;
+  if (!drag) {
+    let vb = [0, 0, 600, 400];
+    if (!S.edit && g.n) {
+      const xs = P.map(p => p.x), ys = P.map(p => p.y), pad = 48;
+      let x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
+      let w = Math.max(x1 - x0, 260), hh = Math.max(y1 - y0, 180);
+      if (w / hh < 1.5) w = hh * 1.5; else hh = w / 1.5;
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; vb = [cx - w / 2, cy - hh / 2, w, hh];
+    }
+    svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
+  }
+}
+function renderHelpers() {
+  const l = L();
+  $('#helpers').innerHTML = S.helpers ? (G().n ? l.helpers(G(), l) : '<span class="empty">Add vertices first</span>') : '<p class="hidden-note">Task helpers are hidden. Tick "Show task helpers" at the top to show answers for the lab tasks</p>';
+}
+function renderEditorBits() {
+  const g = G();
+  $('#ewWrap').style.display = g.weighted ? '' : 'none';
+  $('#wfmt').textContent = g.weighted ? ' w (weight)' : (g.directed ? ' (edge u → v)' : '');
+  ['#eu', '#ev', '#rv'].forEach(s => $(s).max = Math.max(0, g.n - 1));
+  if (!$('#txt').value || $('#txt').dataset.auto === '1') { $('#txt').value = graphText(g); $('#txt').dataset.auto = '1'; }
+}
+function graphText(g) { return `${g.n} ${g.edges.length}\n` + g.edges.map(e => g.weighted ? `${e.u} ${e.v} ${e.w}` : `${e.u} ${e.v}`).join('\n'); }
+
+/* ---------------- player ---------------- */
+function go(i) { S.idx = Math.max(0, Math.min(S.frames.length - 1, i)); render(); }
+function stop() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
+function play() {
+  if (S.timer) { stop(); render(); return; }
+  if (S.idx >= S.frames.length - 1) S.idx = 0;
+  S.timer = setInterval(() => { if (S.idx >= S.frames.length - 1) { stop(); render(); return; } go(S.idx + 1); }, +$('#speed').value);
+  render();
+}
+$('#bFirst').onclick = () => { stop(); go(0); };
+$('#bPrev').onclick = () => { stop(); go(S.idx - 1); };
+$('#bNext').onclick = () => { stop(); go(S.idx + 1); };
+$('#bLast').onclick = () => { stop(); go(S.frames.length - 1); };
+$('#bPlay').onclick = play;
+$('#scrub').oninput = e => { stop(); go(+e.target.value); };
+$('#speed').onchange = () => { if (S.timer) { stop(); play(); } };
+document.addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if (e.key === 'ArrowRight') { stop(); go(S.idx + 1); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft') { stop(); go(S.idx - 1); e.preventDefault(); }
+  else if (e.key === ' ') { play(); e.preventDefault(); }
+});
+
+/* ---------------- lab switching and options ---------------- */
+function setLab(i, fromHash) {
+  S.lab = i; S.sel = -1; note(''); $('#txt').dataset.auto = '1'; renderTabs(); renderIntro(); regen(L().jumpEnd ? 'end' : 'start');
+  if (!fromHash) { try { history.replaceState(null, '', '#lab' + (i + 1)); } catch (e) { location.hash = 'lab' + (i + 1); } }
+}
+$('#tabs').onclick = e => { const b = e.target.closest('[data-lab]'); if (b) setLab(+b.dataset.lab); };
+$('#opts').onchange = e => {
+  const el = e.target, k = el.dataset.opt; if (!k) return;
+  const l = L(), sp = l.spec.find(s => s.k === k);
+  if (sp.type === 'check') { if (sp.graph) G()[k] = el.checked; else l.opts[k] = el.checked; }
+  else l.opts[k] = el.dataset.num ? +el.value : el.value;
+  S.sel = -1; regen(l.jumpEnd ? 'end' : 'start');
+};
+$('#helpersToggle').onchange = e => { S.helpers = e.target.checked; regen('keep'); };
+$('#helpers').addEventListener('change', e => { const k = e.target.dataset.h; if (k) { L().h[k] = +e.target.value; renderHelpers(); } });
+$('#helpers').addEventListener('click', e => {
+  const act = e.target.dataset.act; if (!act) return;
+  if (act === 'toggle02') mutate(g => { const i = findEdge(g, 0, 2); if (i >= 0) g.edges.splice(i, 1); else g.edges.push({ u: 0, v: 2, w: 1 }); }, 'Edge 0-2 changed');
+  if (act === 'toggle20') mutate(g => { const i = findEdge(g, 2, 0); if (i >= 0) g.edges.splice(i, 1); else g.edges.push({ u: 2, v: 0, w: 1 }); }, 'Edge 2 → 0 changed');
+});
+
+/* ---------------- editing ---------------- */
+function note(t, ok) { const n = $('#note'); n.textContent = t || ''; n.className = 'note ' + (t ? (ok ? 'ok' : 'err') : ''); }
+function mutate(fn, okMsg) { const r = fn(G()); if (r === false) return; $('#txt').dataset.auto = '1'; note(okMsg, true); regen(L().jumpEnd ? 'end' : 'start'); }
+function addEdge(u, v, w) {
+  const g = G();
+  if (!(u >= 0 && v >= 0 && u < g.n && v < g.n)) return note(`Vertices must be between 0 and ${g.n - 1}`);
+  if (u === v) return note('Self loops are not used in these labs');
+  if (findEdge(g, u, v) >= 0) return note(`Edge ${u}${g.directed ? ' → ' : '-'}${v} already exists`);
+  mutate(g => { g.edges.push({ u, v, w: g.weighted ? (Number.isFinite(w) ? w : 1) : 1 }); }, `Added edge ${u}${g.directed ? ' → ' : '-'}${v}`);
+}
+function removeEdge(u, v) {
+  const g = G(), i = findEdge(g, u, v);
+  if (i < 0) return note(`There is no edge ${u}${g.directed ? ' → ' : '-'}${v}`);
+  mutate(g => { g.edges.splice(i, 1); }, `Removed edge ${u}${g.directed ? ' → ' : '-'}${v}`);
+}
+function freeSpot(g) {
+  let best = { x: 300, y: 200 }, bd = -1;
+  for (let x = 60; x <= 540; x += 40) for (let y = 50; y <= 350; y += 40) {
+    const d = g.pos.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.y - y)), 1e9);
+    if (d > bd) { bd = d; best = { x, y }; }
+  }
+  return best;
+}
+function addVertex(at) {
+  const g = G(); if (g.n >= MAXN) return note(`Keep it to ${MAXN} vertices so the picture stays readable`);
+  mutate(g => { g.pos.push(at || freeSpot(g)); g.n++; }, `Added vertex ${g.n}`);
+}
+function removeVertex(x) {
+  const g = G(); if (!(x >= 0 && x < g.n)) return note(`Vertex must be between 0 and ${g.n - 1}`);
+  mutate(g => {
+    g.edges = g.edges.filter(e => e.u !== x && e.v !== x).map(e => ({ u: e.u > x ? e.u - 1 : e.u, v: e.v > x ? e.v - 1 : e.v, w: e.w }));
+    g.pos.splice(x, 1); g.n--;
+  }, `Removed vertex ${x}. Vertices above it were renumbered`);
+}
+$('#addE').onclick = () => addEdge(+$('#eu').value, +$('#ev').value, +$('#ew').value);
+$('#remE').onclick = () => removeEdge(+$('#eu').value, +$('#ev').value);
+$('#addV').onclick = () => addVertex();
+$('#remV').onclick = () => removeVertex(+$('#rv').value);
+$('#resetBtn').onclick = () => { const l = L(), k = gk(); l.graphs[k] = l.example[k](); S.sel = -1; $('#txt').dataset.auto = '1'; note('Loaded the graph from the manual', true); regen(l.jumpEnd ? 'end' : 'start'); };
+$('#layoutBtn').onclick = () => { const g = G(); g.pos = Array.from({ length: g.n }, (_, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / g.n; return { x: 300 + 150 * Math.cos(a), y: 200 + 145 * Math.sin(a) }; }); drawGraph(); };
+$('#txt').oninput = () => { $('#txt').dataset.auto = '0'; };
+$('#fillTxt').onclick = () => { $('#txt').value = graphText(G()); $('#txt').dataset.auto = '1'; };
+$('#loadTxt').onclick = () => {
+  const g = G(), nums = $('#txt').value.trim().split(/\s+/).map(Number);
+  if (nums.length < 2 || nums.some(x => !Number.isFinite(x))) return note('Start with two numbers: V and E');
+  const V = nums[0], E = nums[1], per = g.weighted ? 3 : 2;
+  if (!Number.isInteger(V) || V < 1 || V > MAXN) return note(`V must be between 1 and ${MAXN}`);
+  if (nums.length < 2 + E * per) return note(`Expected ${E} edge lines with ${per} numbers each`);
+  const edges = [];
+  for (let i = 0; i < E; i++) {
+    const u = nums[2 + i * per], v = nums[3 + i * per], w = g.weighted ? nums[4 + i * per] : 1;
+    if (!(u >= 0 && v >= 0 && u < V && v < V) || u === v) return note(`Edge line ${i + 1} is not valid: ${u} ${v}`);
+    if (edges.some(e => (e.u === u && e.v === v) || (!g.directed && e.u === v && e.v === u))) return note(`Edge line ${i + 1} repeats an edge`);
+    edges.push({ u, v, w });
+  }
+  mutate(g => {
+    const keep = g.pos.slice(0, V);
+    g.n = V; g.edges = edges;
+    g.pos = Array.from({ length: V }, (_, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / V; return keep[i] && V === keep.length ? keep[i] : { x: 300 + 150 * Math.cos(a), y: 200 + 145 * Math.sin(a) }; });
+  }, `Built a graph with ${V} vertices and ${E} edges`);
+  $('#txt').dataset.auto = '0';
+};
+$('#editBtn').onclick = () => {
+  S.edit = !S.edit; S.sel = -1;
+  $('#editBtn').classList.toggle('on', S.edit); $('#g').classList.toggle('editing', S.edit);
+  $('#hint').textContent = S.edit ? 'Click empty space: add vertex · click two vertices: add or remove edge' : 'Drag vertices to move them';
+  drawGraph();
+};
+$('#ds').addEventListener('click', e => {
+  const td = e.target.closest('td[data-i]'); if (!td || S.lab !== 0) return;
+  const i = +td.dataset.i, j = +td.dataset.j; if (i === j) return;
+  findEdge(G(), i, j) >= 0 ? removeEdge(i, j) : addEdge(i, j, 1);
+});
+
+/* drag and click on the SVG */
+function svgPt(ev) { const svg = $('#g'), pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+let drag = null;
+$('#g').addEventListener('pointerdown', ev => {
+  const node = ev.target.closest('.node'), p = svgPt(ev);
+  if (node) { drag = { v: +node.dataset.v, x0: p.x, y0: p.y, moved: false }; $('#g').setPointerCapture(ev.pointerId); }
+  else if (S.edit) {
+    if (p.x < R || p.y < R || p.x > 600 - R || p.y > 400 - R) return;
+    if (S.sel >= 0) { S.sel = -1; drawGraph(); return; }
+    addVertex({ x: p.x, y: p.y });
+  }
+});
+$('#g').addEventListener('pointermove', ev => {
+  if (!drag) return; const p = svgPt(ev);
+  if (!drag.moved && Math.hypot(p.x - drag.x0, p.y - drag.y0) < 4) return;
+  drag.moved = true; const g = G();
+  g.pos[drag.v] = { x: Math.max(R + 2, Math.min(600 - R - 2, p.x)), y: Math.max(R + 2, Math.min(400 - R - 2, p.y)) };
+  drawGraph();
+});
+$('#g').addEventListener('pointerup', () => {
+  if (!drag) return; const d = drag; drag = null;
+  if (d.moved) { drawGraph(); return; }
+  if (!S.edit) return;
+  if (S.sel < 0) { S.sel = d.v; drawGraph(); return; }
+  if (S.sel === d.v) { S.sel = -1; drawGraph(); return; }
+  const a = S.sel; S.sel = -1;
+  findEdge(G(), a, d.v) >= 0 ? removeEdge(a, d.v) : addEdge(a, d.v, +$('#ew').value);
+});
+
+/* ---------------- start ---------------- */
+function fromHash() { const m = location.hash.match(/^#lab([1-5])$/); return m ? +m[1] - 1 : 0; }
+window.addEventListener('hashchange', () => { const i = fromHash(); if (i !== S.lab) setLab(i, true); });
+setLab(fromHash(), true);
+</script>
+</body>
+</html>
